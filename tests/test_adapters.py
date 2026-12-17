@@ -797,3 +797,249 @@ def test_run_part_a_cli_help():
     )
     assert proc.returncode == 0, proc.stderr
     assert "--slot" in proc.stdout and "--grid" in proc.stdout and "--require-clean" in proc.stdout
+
+
+# ------------------------------------- real adapters with fake heavy libraries
+
+
+class _EncTensor:
+    def to(self, device):
+        return self
+
+
+def _fake_vllm_module(calls):
+    import types
+
+    mod = types.ModuleType("vllm")
+
+    class SamplingParams:
+        def __init__(self, **kwargs):
+            self.kwargs = kwargs
+
+    class Completion:
+        text = "hawkish"
+        token_ids = [11, 12]
+        finish_reason = "stop"
+
+    class Output:
+        outputs = [Completion()]
+        prompt_token_ids = [1, 2, 3, 4, 5]
+
+    class FakeTokenizer:
+        def encode(self, text, add_special_tokens=True):
+            return text.split()
+
+    class LLM:
+        def __init__(self, **kwargs):
+            calls["init"] = kwargs
+
+        def get_tokenizer(self):
+            return FakeTokenizer()
+
+        def generate(self, prompts, sampling, use_tqdm=False):
+            calls["generate"] = {
+                "prompts": list(prompts),
+                "sampling": sampling.kwargs,
+                "use_tqdm": use_tqdm,
+            }
+            return [Output()]
+
+    mod.LLM = LLM
+    mod.SamplingParams = SamplingParams
+    return mod
+
+
+def test_local_vllm_adapter_with_fake_vllm(monkeypatch):
+    from runners.local_vllm import LocalVllmAdapter
+    from tasks.fomc import FomcTask
+
+    calls = {}
+    monkeypatch.setitem(sys.modules, "vllm", _fake_vllm_module(calls))
+    task = FomcTask()
+    adapter = LocalVllmAdapter(
+        slot="L1",
+        model_id="Qwen/Qwen2.5-7B-Instruct",
+        model_revision="a" * 40,
+        parse_fn=task.parse_output,
+        dtype="float16",
+        tensor_parallel_size=2,
+        gpu_memory_utilization=0.85,
+        max_model_len=64,
+    )
+    adapter.prepare()
+    assert calls["init"]["dtype"] == "float16"
+    assert calls["init"]["tensor_parallel_size"] == 2
+    assert calls["init"]["gpu_memory_utilization"] == 0.85
+    assert calls["init"]["max_model_len"] == 64
+    assert calls["init"]["revision"] == "a" * 40
+
+    tokens = {"hawkish": 1, "dovish": 0, "neutral": 2}
+    out = adapter.infer("Classify this.", label_tokens=tokens, decode=DecodeParams())
+    assert out.raw_text == "hawkish"
+    assert out.parsed is True and out.parsed_label == 1
+    assert out.input_tokens == 5 and out.output_tokens == 2
+    assert out.cost_usd == 0.0
+    assert out.meta["backend"] == "vllm"
+    assert calls["generate"]["sampling"]["temperature"] == 0.0
+    assert calls["generate"]["sampling"]["max_tokens"] == 8
+    assert calls["generate"]["use_tqdm"] is False
+
+    # Truncation is disabled: an over-long prompt fails loudly instead of being cut.
+    with pytest.raises(ValueError, match="truncation is disabled"):
+        adapter.infer(" ".join(["word"] * 70), label_tokens=tokens, decode=DecodeParams())
+    adapter.close()
+    assert adapter._prepared is False
+
+
+def test_registry_threads_vllm_free_tier_options(models_cfg):
+    entry = select_slot(models_cfg, "L1")
+    adapter = build_adapter(
+        entry,
+        dtype="float16",
+        tensor_parallel_size=2,
+        gpu_memory_utilization=0.85,
+        max_model_len=1024,
+    )
+    assert type(adapter).__name__ == "LocalVllmAdapter"
+    assert adapter.dtype == "float16"
+    assert adapter.tensor_parallel_size == 2
+    assert adapter.gpu_memory_utilization == 0.85
+    assert adapter.max_model_len == 1024
+
+
+def _fake_torch_transformers(ptrs):
+    import contextlib
+    import math
+    import types
+
+    torch_mod = types.ModuleType("torch")
+
+    @contextlib.contextmanager
+    def no_grad():
+        yield
+
+    class _SoftmaxResult:
+        def __init__(self, values):
+            self._values = values
+
+        def tolist(self):
+            return list(self._values)
+
+    def softmax(logits, dim=-1):
+        top = max(logits)
+        exps = [math.exp(x - top) for x in logits]
+        total = sum(exps)
+        return _SoftmaxResult([e / total for e in exps])
+
+    torch_mod.no_grad = no_grad
+    torch_mod.softmax = softmax
+    tf = types.ModuleType("transformers")
+
+    class _Tok:
+        def __call__(self, text, return_tensors="pt", truncation=False, add_special_tokens=True):
+            ptrs["last_text"] = text
+            return {"input_ids": _EncTensor(), "attention_mask": _EncTensor()}
+
+    class _Cfg:
+        id2label = {0: "Dovish", 1: "Hawkish", 2: "Neutral"}
+        num_labels = 3
+
+    class _Output:
+        def __init__(self, logits):
+            self.logits = logits
+
+    class _Model:
+        device = "cpu"
+        config = _Cfg()
+
+        def eval(self):
+            return self
+
+        def __call__(self, **enc):
+            ptrs["enc_keys"] = sorted(enc)
+            return _Output([[0.1, 2.5, 0.4]])
+
+    class AutoTokenizer:
+        @staticmethod
+        def from_pretrained(model_id, revision=None):
+            ptrs["tokenizer"] = (model_id, revision)
+            return _Tok()
+
+    class AutoModelForSequenceClassification:
+        @staticmethod
+        def from_pretrained(model_id, revision=None, trust_remote_code=False):
+            ptrs["model"] = (model_id, revision, trust_remote_code)
+            return _Model()
+
+    tf.AutoTokenizer = AutoTokenizer
+    tf.AutoModelForSequenceClassification = AutoModelForSequenceClassification
+    return torch_mod, tf
+
+
+def test_hf_classifier_adapter_with_fake_transformers(monkeypatch):
+    from runners.hf_classifier import HfClassifierAdapter
+
+    ptrs = {}
+    torch_mod, tf = _fake_torch_transformers(ptrs)
+    monkeypatch.setitem(sys.modules, "torch", torch_mod)
+    monkeypatch.setitem(sys.modules, "transformers", tf)
+    adapter = HfClassifierAdapter(
+        slot="A0",
+        model_id="gtfintechlab/FOMC-RoBERTa",
+        model_revision="b" * 40,
+        tokenizer_revision="b" * 40,
+    )
+    bare = "Inflation has remained elevated in recent months."
+    out = adapter.infer(bare, label_tokens=None, decode=None)
+    assert out.parsed is True and out.parsed_label == 1
+    assert out.raw_text == "hawkish"
+    assert out.cost_usd == 0.0 and out.input_tokens == 0 and out.output_tokens == 0
+    assert abs(sum(out.meta["probs"]) - 1.0) < 1e-9
+    assert ptrs["last_text"] == bare
+    assert ptrs["model"] == ("gtfintechlab/FOMC-RoBERTa", "b" * 40, False)
+    assert ptrs["tokenizer"] == ("gtfintechlab/FOMC-RoBERTa", "b" * 40)
+    adapter.close()
+
+    # Unknown label names fall back to positional ids (still mapped to our label ids).
+    class _CfgUnknown:
+        id2label = {0: "LABEL_0", 1: "LABEL_1", 2: "LABEL_2"}
+        num_labels = 3
+
+    class _ModelUnknown:
+        device = "cpu"
+        config = _CfgUnknown()
+
+        def eval(self):
+            return self
+
+        def __call__(self, **enc):
+            class _Out:
+                logits = [[0.1, 2.5, 0.4]]
+
+            return _Out()
+
+    torch2, tf2 = _fake_torch_transformers({})
+    tf2.AutoModelForSequenceClassification = type(
+        "AMSC", (), {"from_pretrained": staticmethod(lambda *a, **k: _ModelUnknown())}
+    )
+    monkeypatch.setitem(sys.modules, "torch", torch2)
+    monkeypatch.setitem(sys.modules, "transformers", tf2)
+    adapter2 = HfClassifierAdapter(
+        slot="A0",
+        model_id="gtfintechlab/FOMC-RoBERTa",
+        model_revision="b" * 40,
+        tokenizer_revision="b" * 40,
+    )
+    out2 = adapter2.infer(bare, label_tokens=None, decode=None)
+    assert out2.parsed is True and out2.parsed_label == 1 and out2.raw_text == "hawkish"
+    adapter2.close()
+
+
+def test_run_part_a_cli_exposes_free_tier_gpu_flags():
+    script = ROOT / "scripts" / "run_part_a.py"
+    proc = subprocess.run(
+        [sys.executable, str(script), "--help"], cwd=str(ROOT), capture_output=True, text=True
+    )
+    assert proc.returncode == 0, proc.stderr
+    for flag in ("--dtype", "--tensor-parallel-size", "--gpu-memory-utilization", "--max-model-len"):
+        assert flag in proc.stdout

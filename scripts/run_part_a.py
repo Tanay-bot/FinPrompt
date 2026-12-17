@@ -131,6 +131,15 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--run-id", default=None)
     parser.add_argument("--configs-dir", default="configs")
     parser.add_argument("--data-dir", default="data/fomc_communication")
+    parser.add_argument(
+        "--dtype",
+        choices=["auto", "float16", "bfloat16", "float32"],
+        default=None,
+        help="vLLM dtype; on T4 GPUs use float16 (auto may select bfloat16)",
+    )
+    parser.add_argument("--tensor-parallel-size", type=int, default=1, help="vLLM tensor parallel size (2 on Kaggle 2x T4)")
+    parser.add_argument("--gpu-memory-utilization", type=float, default=0.90)
+    parser.add_argument("--max-model-len", type=int, default=2048)
     return parser
 
 
@@ -231,7 +240,14 @@ def main(argv: list[str] | None = None) -> int:
 
     try:
         adapter = build_adapter(
-            entry, parse_fn=task.parse_output, prices=prices, decode_params=decode
+            entry,
+            parse_fn=task.parse_output,
+            prices=prices,
+            decode_params=decode,
+            dtype=None if args.dtype in (None, "auto") else args.dtype,
+            tensor_parallel_size=args.tensor_parallel_size,
+            gpu_memory_utilization=args.gpu_memory_utilization,
+            max_model_len=args.max_model_len,
         )
         dataset_sha = _sha256_file(data_dir / f"{args.split}.csv")
         result = run_grid(

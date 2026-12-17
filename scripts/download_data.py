@@ -104,14 +104,13 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--revision", default=DATASET_REVISION, help="HF dataset revision (must equal the pinned SHA)")
     parser.add_argument("--out", default=str(ROOT / "data" / "fomc_communication"), help="output directory (gitignored)")
     parser.add_argument("--force", action="store_true", help="re-download even if files exist")
-    parser.add_argument("--allow-unpinned", action="store_true", help="allow a revision other than the pinned SHA (do not use for runs)")
     args = parser.parse_args(argv)
 
     revision = args.revision
-    if revision != DATASET_REVISION and not args.allow_unpinned:
+    if revision != DATASET_REVISION:
         parser.error(
             f"revision {revision!r} is not the pinned revision {DATASET_REVISION!r}; "
-            "pass --allow-unpinned only for diagnostics"
+            "downloads are pinned (no unpinned override)"
         )
 
     out_dir = Path(args.out)

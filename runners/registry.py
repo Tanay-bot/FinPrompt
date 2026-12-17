@@ -95,6 +95,10 @@ def build_adapter(
     parse_fn: Any = None,
     prices: Any = None,
     decode_params: DecodeParams | None = None,
+    dtype: str | None = None,
+    tensor_parallel_size: int = 1,
+    gpu_memory_utilization: float = 0.90,
+    max_model_len: int = 2048,
 ) -> Any:
     """Lazily import and construct the adapter for a roster entry.
 
@@ -122,6 +126,10 @@ def build_adapter(
             quantisation=checked.get("quantisation") or "bf16",
             parse_fn=parse_fn,
             decode_params=decode_params,
+            dtype=dtype,
+            tensor_parallel_size=tensor_parallel_size,
+            gpu_memory_utilization=gpu_memory_utilization,
+            max_model_len=max_model_len,
         )
     if role == "anchor":
         from runners.hf_classifier import HfClassifierAdapter
