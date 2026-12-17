@@ -167,6 +167,27 @@ class ModelAdapter(Protocol):
     def close(self) -> None: ...
 # DecodeParams(temperature=0.0, max_new_tokens=8, do_sample=False, truncation=False, stop=None)
 
+# runners/cache.py
+def make_cache_key(*, model_id: str, model_revision: str, adapter_version: str, task_version: str,
+                   config_id: str, prompt_hash: str, decode_params: dict | str,
+                   dataset_revision: str, example_id: str) -> str: ...   # sha256 hex of canonical JSON of the 9 named fields
+class ResponseCache:
+    def __init__(self, path: str | Path = "cache/responses.sqlite") -> None: ...
+    def get(self, key: str) -> dict | None: ...      # responses-row dict; parsed is bool
+    def put(self, key: str, row: dict) -> None: ...  # insert; duplicate key left unchanged; created_utc defaults to now UTC
+    def close(self) -> None: ...
+
+# runners/budget.py
+class BudgetExceeded(RuntimeError): ...
+class Budget:
+    def __init__(self, cap_usd: float, prices: dict | None = None,
+                 db_path: str | Path = "cache/responses.sqlite") -> None: ...
+    def ledger_total(self) -> float: ...
+    def estimate_cost(self, slot: str, input_tokens: int, output_tokens: int) -> float: ...  # 0.0 for slots without a price entry; raises for unverified/null paid entries
+    def preflight(self, estimate_usd: float) -> None: ...   # raises BudgetExceeded when ledger_total + estimate > cap_usd
+    def record(self, *, run_id: str, slot: str, model_id: str, request_id: str, input_tokens: int,
+               output_tokens: int, cost_usd: float, kind: str = "call", ts_utc: str | None = None) -> None: ...
+
 # runners/orchestrator.py
 run_grid(*, task, adapters, configs, split, dataset_revision, run_id, runs_dir, cache, budget,
          render_fn, require_clean=True) -> RunResult  # RunResult(run_id, manifest_path, predictions_path, counts, spend_usd)
@@ -178,7 +199,7 @@ align_example(example: Example, units: list[Unit], tau: float) -> AlignmentRow
 evaluate_pair(clean_preds, extracted_preds, align_rows, n) -> Decomposition
 ```
 
-Types: `ParseResult(parsed: bool, label: int | None, token: str | None)`; `RunResult(run_id, manifest_path, predictions_path, counts, spend_usd)`. `demos` entries are `(label_id, sentence_text)` pairs resolved from `configs/demos_fomc.json` picks via the train split; `None` or empty only for `k0`.
+Types: `ParseResult(parsed: bool, label: int | None, token: str | None)`; `RunResult(run_id, manifest_path, predictions_path, counts, spend_usd)`. `demos` entries are `(label_id, sentence_text)` pairs resolved from `configs/demos_fomc.json` picks via the train split; `None` or empty only for `k0`. `ResponseCache.put` row keys are the `responses` columns of §4.6 except `key` (`model_id` … `created_utc`); `decode_params` is canonicalized to compact sorted JSON and stored as `decode_params_json`.
 
 Orchestrator order: (1) refuse when `require_clean` and `git status --porcelain` is non-empty; (2) for each (config, example) compute `prompt_hash` (classifier: bare sentence, `config_id="anchor-bare"`), build the cache key, return cache hits without charge; on miss estimate cost, `budget.preflight`, call adapter, write cache + ledger + prediction; (3) resume-safe; (4) write `manifest.json` at the end, `status="complete"` only when every planned record exists. Adapters are imported lazily by `runners/registry.py`; `import runners` must work without torch, vLLM, openai or anthropic installed.
 
@@ -187,7 +208,7 @@ Orchestrator order: (1) refuse when `require_clean` and `git status --porcelain`
 | File | Status (W0) | Contents and exact shapes |
 |---|---|---|
 | `configs/base.yaml` | **Present** | Dataset pin/counts, `base_config` (8 keys) + `base_config_id`, levels, grid counts, seeds, budget ($0.00 cap, API off, no GPU rental), Part B thresholds |
-| `configs/models.yaml` | **Present (L1–L3, A0 pinned; A1/A2 disabled — zero budget)** | Slots L1–L3, A0, A1–A2; decode defaults. Fields: `slot, provider, model_id, revision, tokenizer_revision, quantisation, role, configs, enabled, gated, license, notes` (+ optional `access`). `configs` is the count: 56 local, 1 anchor (bare input); A1/A2 keep the designed count 28 but are disabled. **Rules:** skip `enabled: false`; reject any selected slot whose `model_id`, `revision` or `tokenizer_revision` is null or starts with `PIN-`; never call a gated slot without recorded access |
+| `configs/models.yaml` | **Present (L1–L3, A0 pinned; A1/A2 disabled — zero budget)** | Slots L1–L3, A0, A1–A2; decode defaults. Fields: `slot, provider, model_id, revision, tokenizer_revision, quantisation, role, configs, enabled, gated, license, notes` (+ optional `access`). `configs` is the count: 56 local, 1 anchor (bare input); A1/A2 keep the designed count 28 but are disabled. **Rules:** skip `enabled: false`; reject any selected slot whose `model_id`, `revision` or `tokenizer_revision` is null or starts with `PIN-`; never call a gated slot unless `configs/models.yaml` records `access_approved: true` for it (Lead sets it after HF approval) |
 | `configs/prices.yaml` | **Present (inactive; verified:false)** | Entries per API slot: `slot, provider, model_id, input_per_mtok, output_per_mtok, effective_date, source_url, verified`; GPU rental rate 0.00 (free tier; no paid rental). Paid runs refuse `verified:false` or null/`PIN-` model IDs |
 | `configs/grid_ofat.json` | W1 (perturb) | `{version, base_config_id, configs: [{index, config_id, label, config}]}` — 16 entries; `index` = 0-based enumeration position (base at 0) |
 | `configs/grid_random40.json` | W1 (perturb) | `{version, seed, configs: [{sample_index, config_id, api_reduced, config}]}` — 40 entries in sampled order; `sample_index` = 0-based draw order (0–39); `api_reduced: true` for 0–11 |

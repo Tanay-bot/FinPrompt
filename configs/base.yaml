@@ -28,8 +28,15 @@ dataset:
     dovish: 515
     hawkish: 492
     neutral: 977
-  # Split-file sha256 checksums are recorded here by scripts/download_data.py
-  # after the first verified download (W1). Do not commit downloaded files.
+  # sha256 of the pinned split files, verified by scripts/download_data.py on 2026-12-17.
+  # Do not commit downloaded files; they live in gitignored data/fomc_communication/.
+  files:
+    test.csv:
+      sha256: c4b6a660a3cd67f940f59b1b77fc4d2f1b99e56c94eaf54b9298a37647ecfbac
+      bytes: 103896
+    train.csv:
+      sha256: 3c9ec066b7bbdedc60d553b48e74ae6ca36715b5de2f9000a82e76e909bd76b7
+      bytes: 422592
 
 base_config:
   separator: newline

@@ -52,6 +52,7 @@ models:
     configs: 56
     enabled: true
     gated: true
+    access_approved: false
     license: Llama-3.1-Community
     notes: Gated (manual). HF access requested 2026-12-17, approval pending. If approval is missing at run time, disable this slot, run L1+L2, and record the deviation.
 
@@ -66,6 +67,7 @@ models:
     enabled: true
     gated: true
     access: manual
+    access_approved: false
     license: CC-BY-NC-4.0
     notes: Gated manual approval (reviewed about every 14 days); HF access requested 2026-12-17, approval pending. Gets the bare sentence only (configs = 1, bare input) and ignores config. Fallback is a clearly labelled replication, never relabelled.
 

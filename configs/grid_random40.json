@@ -1,0 +1,606 @@
+{
+  "version": "1.0",
+  "seed": 20261217,
+  "configs": [
+    {
+      "sample_index": 0,
+      "config_id": "cfg-32e0d56f",
+      "api_reduced": true,
+      "config": {
+        "separator": "newline",
+        "order": "inst_first",
+        "verbalizer": "ten",
+        "casing": "title",
+        "whitespace": "double",
+        "delimiter": "bare",
+        "enumeration": "inline",
+        "shots": "k4_A"
+      }
+    },
+    {
+      "sample_index": 1,
+      "config_id": "cfg-0db91c25",
+      "api_reduced": true,
+      "config": {
+        "separator": "pipe",
+        "order": "text_first",
+        "verbalizer": "ten",
+        "casing": "upper",
+        "whitespace": "single",
+        "delimiter": "quoted",
+        "enumeration": "numbered",
+        "shots": "k0"
+      }
+    },
+    {
+      "sample_index": 2,
+      "config_id": "cfg-34af31aa",
+      "api_reduced": true,
+      "config": {
+        "separator": "pipe",
+        "order": "inst_first",
+        "verbalizer": "hdn",
+        "casing": "lower",
+        "whitespace": "trailing",
+        "delimiter": "tagged",
+        "enumeration": "inline",
+        "shots": "k0"
+      }
+    },
+    {
+      "sample_index": 3,
+      "config_id": "cfg-50ce0819",
+      "api_reduced": true,
+      "config": {
+        "separator": "pipe",
+        "order": "inst_first",
+        "verbalizer": "ten",
+        "casing": "title",
+        "whitespace": "single",
+        "delimiter": "quoted",
+        "enumeration": "numbered",
+        "shots": "k4_B"
+      }
+    },
+    {
+      "sample_index": 4,
+      "config_id": "cfg-7381d11d",
+      "api_reduced": true,
+      "config": {
+        "separator": "newline",
+        "order": "inst_first",
+        "verbalizer": "hdn",
+        "casing": "upper",
+        "whitespace": "trailing",
+        "delimiter": "quoted",
+        "enumeration": "bulleted",
+        "shots": "k4_A"
+      }
+    },
+    {
+      "sample_index": 5,
+      "config_id": "cfg-338c351c",
+      "api_reduced": true,
+      "config": {
+        "separator": "newline",
+        "order": "text_first",
+        "verbalizer": "abc",
+        "casing": "lower",
+        "whitespace": "trailing",
+        "delimiter": "bare",
+        "enumeration": "bulleted",
+        "shots": "k4_B"
+      }
+    },
+    {
+      "sample_index": 6,
+      "config_id": "cfg-62ace3d7",
+      "api_reduced": true,
+      "config": {
+        "separator": "pipe",
+        "order": "inst_first",
+        "verbalizer": "ten",
+        "casing": "lower",
+        "whitespace": "double",
+        "delimiter": "bare",
+        "enumeration": "inline",
+        "shots": "k4_A"
+      }
+    },
+    {
+      "sample_index": 7,
+      "config_id": "cfg-555c04cc",
+      "api_reduced": true,
+      "config": {
+        "separator": "newline",
+        "order": "text_first",
+        "verbalizer": "hdn",
+        "casing": "title",
+        "whitespace": "single",
+        "delimiter": "bare",
+        "enumeration": "bulleted",
+        "shots": "k4_B"
+      }
+    },
+    {
+      "sample_index": 8,
+      "config_id": "cfg-51503512",
+      "api_reduced": true,
+      "config": {
+        "separator": "colon",
+        "order": "inst_first",
+        "verbalizer": "abc",
+        "casing": "lower",
+        "whitespace": "trailing",
+        "delimiter": "quoted",
+        "enumeration": "bulleted",
+        "shots": "k4_B"
+      }
+    },
+    {
+      "sample_index": 9,
+      "config_id": "cfg-1a79ad22",
+      "api_reduced": true,
+      "config": {
+        "separator": "newline",
+        "order": "inst_first",
+        "verbalizer": "hdn",
+        "casing": "title",
+        "whitespace": "trailing",
+        "delimiter": "bare",
+        "enumeration": "numbered",
+        "shots": "k4_A"
+      }
+    },
+    {
+      "sample_index": 10,
+      "config_id": "cfg-7d5c1481",
+      "api_reduced": true,
+      "config": {
+        "separator": "colon",
+        "order": "text_first",
+        "verbalizer": "abc",
+        "casing": "title",
+        "whitespace": "single",
+        "delimiter": "bare",
+        "enumeration": "inline",
+        "shots": "k0"
+      }
+    },
+    {
+      "sample_index": 11,
+      "config_id": "cfg-a6a1cb34",
+      "api_reduced": true,
+      "config": {
+        "separator": "pipe",
+        "order": "inst_first",
+        "verbalizer": "hdn",
+        "casing": "lower",
+        "whitespace": "double",
+        "delimiter": "quoted",
+        "enumeration": "bulleted",
+        "shots": "k4_B"
+      }
+    },
+    {
+      "sample_index": 12,
+      "config_id": "cfg-db8cf795",
+      "api_reduced": false,
+      "config": {
+        "separator": "newline",
+        "order": "inst_first",
+        "verbalizer": "hdn",
+        "casing": "upper",
+        "whitespace": "single",
+        "delimiter": "quoted",
+        "enumeration": "inline",
+        "shots": "k0"
+      }
+    },
+    {
+      "sample_index": 13,
+      "config_id": "cfg-6eba186b",
+      "api_reduced": false,
+      "config": {
+        "separator": "colon",
+        "order": "text_first",
+        "verbalizer": "abc",
+        "casing": "title",
+        "whitespace": "trailing",
+        "delimiter": "tagged",
+        "enumeration": "numbered",
+        "shots": "k4_A"
+      }
+    },
+    {
+      "sample_index": 14,
+      "config_id": "cfg-72609f4d",
+      "api_reduced": false,
+      "config": {
+        "separator": "colon",
+        "order": "text_first",
+        "verbalizer": "hdn",
+        "casing": "title",
+        "whitespace": "trailing",
+        "delimiter": "quoted",
+        "enumeration": "bulleted",
+        "shots": "k4_B"
+      }
+    },
+    {
+      "sample_index": 15,
+      "config_id": "cfg-b847a09b",
+      "api_reduced": false,
+      "config": {
+        "separator": "colon",
+        "order": "text_first",
+        "verbalizer": "hdn",
+        "casing": "lower",
+        "whitespace": "trailing",
+        "delimiter": "bare",
+        "enumeration": "bulleted",
+        "shots": "k4_A"
+      }
+    },
+    {
+      "sample_index": 16,
+      "config_id": "cfg-b682e5ff",
+      "api_reduced": false,
+      "config": {
+        "separator": "newline",
+        "order": "inst_first",
+        "verbalizer": "ten",
+        "casing": "lower",
+        "whitespace": "double",
+        "delimiter": "tagged",
+        "enumeration": "bulleted",
+        "shots": "k4_B"
+      }
+    },
+    {
+      "sample_index": 17,
+      "config_id": "cfg-e8e2c7ef",
+      "api_reduced": false,
+      "config": {
+        "separator": "pipe",
+        "order": "inst_first",
+        "verbalizer": "hdn",
+        "casing": "upper",
+        "whitespace": "trailing",
+        "delimiter": "tagged",
+        "enumeration": "inline",
+        "shots": "k4_B"
+      }
+    },
+    {
+      "sample_index": 18,
+      "config_id": "cfg-3196324d",
+      "api_reduced": false,
+      "config": {
+        "separator": "colon",
+        "order": "text_first",
+        "verbalizer": "abc",
+        "casing": "lower",
+        "whitespace": "double",
+        "delimiter": "bare",
+        "enumeration": "inline",
+        "shots": "k4_A"
+      }
+    },
+    {
+      "sample_index": 19,
+      "config_id": "cfg-b871b4ec",
+      "api_reduced": false,
+      "config": {
+        "separator": "pipe",
+        "order": "text_first",
+        "verbalizer": "hdn",
+        "casing": "title",
+        "whitespace": "double",
+        "delimiter": "bare",
+        "enumeration": "numbered",
+        "shots": "k4_B"
+      }
+    },
+    {
+      "sample_index": 20,
+      "config_id": "cfg-d61537b9",
+      "api_reduced": false,
+      "config": {
+        "separator": "pipe",
+        "order": "inst_first",
+        "verbalizer": "ten",
+        "casing": "title",
+        "whitespace": "single",
+        "delimiter": "bare",
+        "enumeration": "bulleted",
+        "shots": "k4_B"
+      }
+    },
+    {
+      "sample_index": 21,
+      "config_id": "cfg-e3a61a70",
+      "api_reduced": false,
+      "config": {
+        "separator": "pipe",
+        "order": "text_first",
+        "verbalizer": "hdn",
+        "casing": "upper",
+        "whitespace": "single",
+        "delimiter": "bare",
+        "enumeration": "numbered",
+        "shots": "k4_A"
+      }
+    },
+    {
+      "sample_index": 22,
+      "config_id": "cfg-11db4d79",
+      "api_reduced": false,
+      "config": {
+        "separator": "pipe",
+        "order": "text_first",
+        "verbalizer": "ten",
+        "casing": "lower",
+        "whitespace": "trailing",
+        "delimiter": "bare",
+        "enumeration": "numbered",
+        "shots": "k4_B"
+      }
+    },
+    {
+      "sample_index": 23,
+      "config_id": "cfg-918b438e",
+      "api_reduced": false,
+      "config": {
+        "separator": "newline",
+        "order": "text_first",
+        "verbalizer": "ten",
+        "casing": "upper",
+        "whitespace": "trailing",
+        "delimiter": "tagged",
+        "enumeration": "bulleted",
+        "shots": "k0"
+      }
+    },
+    {
+      "sample_index": 24,
+      "config_id": "cfg-e63dd7e6",
+      "api_reduced": false,
+      "config": {
+        "separator": "pipe",
+        "order": "text_first",
+        "verbalizer": "hdn",
+        "casing": "title",
+        "whitespace": "trailing",
+        "delimiter": "tagged",
+        "enumeration": "bulleted",
+        "shots": "k4_B"
+      }
+    },
+    {
+      "sample_index": 25,
+      "config_id": "cfg-a59ef577",
+      "api_reduced": false,
+      "config": {
+        "separator": "colon",
+        "order": "text_first",
+        "verbalizer": "hdn",
+        "casing": "title",
+        "whitespace": "double",
+        "delimiter": "bare",
+        "enumeration": "bulleted",
+        "shots": "k4_B"
+      }
+    },
+    {
+      "sample_index": 26,
+      "config_id": "cfg-7e2cea8a",
+      "api_reduced": false,
+      "config": {
+        "separator": "newline",
+        "order": "text_first",
+        "verbalizer": "ten",
+        "casing": "title",
+        "whitespace": "single",
+        "delimiter": "quoted",
+        "enumeration": "inline",
+        "shots": "k0"
+      }
+    },
+    {
+      "sample_index": 27,
+      "config_id": "cfg-d969cc1e",
+      "api_reduced": false,
+      "config": {
+        "separator": "colon",
+        "order": "inst_first",
+        "verbalizer": "ten",
+        "casing": "upper",
+        "whitespace": "single",
+        "delimiter": "quoted",
+        "enumeration": "numbered",
+        "shots": "k0"
+      }
+    },
+    {
+      "sample_index": 28,
+      "config_id": "cfg-bf028cd8",
+      "api_reduced": false,
+      "config": {
+        "separator": "colon",
+        "order": "inst_first",
+        "verbalizer": "ten",
+        "casing": "upper",
+        "whitespace": "trailing",
+        "delimiter": "quoted",
+        "enumeration": "numbered",
+        "shots": "k0"
+      }
+    },
+    {
+      "sample_index": 29,
+      "config_id": "cfg-ab311995",
+      "api_reduced": false,
+      "config": {
+        "separator": "newline",
+        "order": "inst_first",
+        "verbalizer": "ten",
+        "casing": "upper",
+        "whitespace": "trailing",
+        "delimiter": "quoted",
+        "enumeration": "numbered",
+        "shots": "k0"
+      }
+    },
+    {
+      "sample_index": 30,
+      "config_id": "cfg-313bc8fb",
+      "api_reduced": false,
+      "config": {
+        "separator": "colon",
+        "order": "text_first",
+        "verbalizer": "hdn",
+        "casing": "title",
+        "whitespace": "trailing",
+        "delimiter": "tagged",
+        "enumeration": "inline",
+        "shots": "k4_A"
+      }
+    },
+    {
+      "sample_index": 31,
+      "config_id": "cfg-7b4133f4",
+      "api_reduced": false,
+      "config": {
+        "separator": "pipe",
+        "order": "inst_first",
+        "verbalizer": "ten",
+        "casing": "title",
+        "whitespace": "single",
+        "delimiter": "quoted",
+        "enumeration": "inline",
+        "shots": "k0"
+      }
+    },
+    {
+      "sample_index": 32,
+      "config_id": "cfg-1997c3b7",
+      "api_reduced": false,
+      "config": {
+        "separator": "pipe",
+        "order": "inst_first",
+        "verbalizer": "abc",
+        "casing": "title",
+        "whitespace": "single",
+        "delimiter": "tagged",
+        "enumeration": "inline",
+        "shots": "k4_A"
+      }
+    },
+    {
+      "sample_index": 33,
+      "config_id": "cfg-9b2c798b",
+      "api_reduced": false,
+      "config": {
+        "separator": "newline",
+        "order": "inst_first",
+        "verbalizer": "hdn",
+        "casing": "lower",
+        "whitespace": "single",
+        "delimiter": "tagged",
+        "enumeration": "numbered",
+        "shots": "k0"
+      }
+    },
+    {
+      "sample_index": 34,
+      "config_id": "cfg-d956f57f",
+      "api_reduced": false,
+      "config": {
+        "separator": "newline",
+        "order": "text_first",
+        "verbalizer": "ten",
+        "casing": "title",
+        "whitespace": "trailing",
+        "delimiter": "quoted",
+        "enumeration": "numbered",
+        "shots": "k0"
+      }
+    },
+    {
+      "sample_index": 35,
+      "config_id": "cfg-2f3bfb41",
+      "api_reduced": false,
+      "config": {
+        "separator": "colon",
+        "order": "text_first",
+        "verbalizer": "abc",
+        "casing": "title",
+        "whitespace": "double",
+        "delimiter": "bare",
+        "enumeration": "inline",
+        "shots": "k4_A"
+      }
+    },
+    {
+      "sample_index": 36,
+      "config_id": "cfg-56b2e0eb",
+      "api_reduced": false,
+      "config": {
+        "separator": "newline",
+        "order": "text_first",
+        "verbalizer": "ten",
+        "casing": "title",
+        "whitespace": "double",
+        "delimiter": "quoted",
+        "enumeration": "inline",
+        "shots": "k0"
+      }
+    },
+    {
+      "sample_index": 37,
+      "config_id": "cfg-e164c3a1",
+      "api_reduced": false,
+      "config": {
+        "separator": "newline",
+        "order": "text_first",
+        "verbalizer": "hdn",
+        "casing": "title",
+        "whitespace": "trailing",
+        "delimiter": "quoted",
+        "enumeration": "bulleted",
+        "shots": "k0"
+      }
+    },
+    {
+      "sample_index": 38,
+      "config_id": "cfg-3b00f5d4",
+      "api_reduced": false,
+      "config": {
+        "separator": "newline",
+        "order": "text_first",
+        "verbalizer": "hdn",
+        "casing": "title",
+        "whitespace": "double",
+        "delimiter": "quoted",
+        "enumeration": "numbered",
+        "shots": "k0"
+      }
+    },
+    {
+      "sample_index": 39,
+      "config_id": "cfg-5a5b581a",
+      "api_reduced": false,
+      "config": {
+        "separator": "pipe",
+        "order": "inst_first",
+        "verbalizer": "hdn",
+        "casing": "title",
+        "whitespace": "trailing",
+        "delimiter": "bare",
+        "enumeration": "numbered",
+        "shots": "k4_A"
+      }
+    }
+  ]
+}
