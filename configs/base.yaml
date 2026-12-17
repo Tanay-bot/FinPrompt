@@ -1,0 +1,81 @@
+# finprompt — frozen base contract (W0, 2026-12-17).
+# Changing a value here is a protocol change: bump the version and record it in the changelog.
+# v1.1 (2026-12-17): zero-budget release — API arm A1/A2 not run, API cap $0.00, no GPU rental.
+
+version: "1.1"
+task: fomc
+task_version: fomc-task-1.0
+adapter_version: "1.0"
+
+dataset:
+  repo: gtfintechlab/fomc_communication
+  revision: 6b0283f55f0005a6d38d49f271d795c21fccc1a3
+  license: CC-BY-NC-4.0
+  primary_seed: 944601
+  primary_variant: split-combine
+  split: test
+  n_test: 496
+  n_train: 1984
+  label_map:
+    0: dovish
+    1: hawkish
+    2: neutral
+  label_counts_test:
+    dovish: 135
+    hawkish: 114
+    neutral: 247
+  label_counts_train:
+    dovish: 515
+    hawkish: 492
+    neutral: 977
+  # Split-file sha256 checksums are recorded here by scripts/download_data.py
+  # after the first verified download (W1). Do not commit downloaded files.
+
+base_config:
+  separator: newline
+  order: inst_first
+  verbalizer: hdn
+  casing: lower
+  whitespace: single
+  delimiter: bare
+  enumeration: inline
+  shots: k0
+
+# sha256 of the canonical JSON of the 8-key base_config (sort_keys, compact separators), first 8 hex chars
+base_config_id: cfg-cef9e7ea
+
+levels:
+  separator: [newline, pipe, colon]
+  order: [inst_first, text_first]
+  verbalizer: [hdn, ten, abc]
+  casing: [lower, title, upper]
+  whitespace: [single, double, trailing]
+  delimiter: [bare, quoted, tagged]
+  enumeration: [inline, bulleted, numbered]
+  shots: [k0, k4_A, k4_B]
+
+grid:
+  raw_configs: 4374
+  unique_classes: 3792
+  ofat: 16
+  random: 40
+  local_configs: 56
+  api_configs: 28            # defined for the API arm; not run in this release
+  api_random_count: 12
+  seeds:
+    grid: 20261217
+    bootstrap: 20261218
+    audit: 20261219
+
+budget:
+  # Zero-budget release (user decision 2026-12-17): the API hard cap is $0.00,
+  # A1/A2 are disabled, and compute uses free-tier GPUs only.
+  cap_usd: 0.00
+  api_enabled: false
+  gpu_rental: false
+
+part_b:
+  parser_version: fedparse-1.0
+  alignment_tau_primary: 0.90
+  alignment_tau_sweep: [0.80, 0.90, 0.95]
+  audit_pairs: 50

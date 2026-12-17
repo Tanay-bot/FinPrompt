@@ -1,0 +1,96 @@
+# finprompt — model roster.
+# HF commit revisions were pinned from the Hugging Face API on 2026-12-17 and are
+# verified again at download. Zero-budget release (2026-12-17): A1/A2 are NOT run
+# (enabled:false, model_id:null, no API keys); runners reject any selected slot
+# whose model_id, revision or tokenizer_revision is null or starts with PIN-.
+# Gated slots (L3, A0): HF access requested 2026-12-17, approvals pending; see
+# docs/DESIGN.md for fallback rules.
+
+version: "1.1"
+updated: "2026-12-17"
+
+decode:
+  temperature: 0.0
+  max_new_tokens: 8
+  do_sample: false
+  truncation: false
+
+models:
+  - slot: L1
+    provider: huggingface
+    model_id: Qwen/Qwen2.5-7B-Instruct
+    revision: a09a35458c702b33eeacc393d103063234e8bc28
+    tokenizer_revision: a09a35458c702b33eeacc393d103063234e8bc28
+    quantisation: bf16
+    role: local_llm
+    configs: 56
+    enabled: true
+    gated: false
+    license: Apache-2.0
+    notes: Primary local model; vLLM (transformers fallback).
+
+  - slot: L2
+    provider: huggingface
+    model_id: mistralai/Mistral-7B-Instruct-v0.3
+    revision: c170c708c41dac9275d15a8fff4eca08d52bab71
+    tokenizer_revision: c170c708c41dac9275d15a8fff4eca08d52bab71
+    quantisation: bf16
+    role: local_llm
+    configs: 56
+    enabled: true
+    gated: false
+    license: Apache-2.0
+    notes: vLLM (transformers fallback).
+
+  - slot: L3
+    provider: huggingface
+    model_id: meta-llama/Llama-3.1-8B-Instruct
+    revision: 0e9e39f249a16976918f6564b8830bc894c89659
+    tokenizer_revision: 0e9e39f249a16976918f6564b8830bc894c89659
+    quantisation: bf16
+    role: local_llm
+    configs: 56
+    enabled: true
+    gated: true
+    license: Llama-3.1-Community
+    notes: Gated (manual). HF access requested 2026-12-17, approval pending. If approval is missing at run time, disable this slot, run L1+L2, and record the deviation.
+
+  - slot: A0
+    provider: huggingface
+    model_id: gtfintechlab/FOMC-RoBERTa
+    revision: 1c0e40cc6f364fe60f92482ffa496f65647f4a34
+    tokenizer_revision: 1c0e40cc6f364fe60f92482ffa496f65647f4a34
+    quantisation: fp32
+    role: anchor
+    configs: 1
+    enabled: true
+    gated: true
+    access: manual
+    license: CC-BY-NC-4.0
+    notes: Gated manual approval (reviewed about every 14 days); HF access requested 2026-12-17, approval pending. Gets the bare sentence only (configs = 1, bare input) and ignores config. Fallback is a clearly labelled replication, never relabelled.
+
+  - slot: A1
+    provider: openai
+    model_id: null
+    revision: null
+    tokenizer_revision: null
+    quantisation: null
+    role: api_llm
+    configs: 28
+    enabled: false
+    gated: false
+    license: provider-terms
+    notes: Not run in this release — zero-budget build (2026-12-17); no API keys held. API arm is excluded from all results.
+
+  - slot: A2
+    provider: anthropic
+    model_id: null
+    revision: null
+    tokenizer_revision: null
+    quantisation: null
+    role: api_llm
+    configs: 28
+    enabled: false
+    gated: false
+    license: provider-terms
+    notes: Not run in this release — zero-budget build (2026-12-17); no API keys held. API arm is excluded from all results.

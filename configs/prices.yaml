@@ -1,0 +1,40 @@
+# finprompt — API price table. INACTIVE in the zero-budget release (2026-12-17).
+# The API arm (A1, A2) is not run: the cap is $0.00, A1/A2 are disabled in
+# configs/models.yaml, and no API keys are held. Entries below remain unverified
+# placeholders and keep the paid-run guard: paid runs refuse any entry with
+# verified:false or a null / PIN- model_id.
+# To enable an API arm later (recorded protocol change): pin the exact model ID
+# from the provider page, set real prices with effective_date and source_url,
+# set verified:true, and raise budget.cap_usd in configs/base.yaml.
+
+version: "1.1"
+currency: USD
+unit: usd_per_million_tokens
+updated: "2026-12-17"
+placeholder: true
+api_arm_enabled: false
+
+entries:
+  - slot: A1
+    provider: openai
+    model_id: null
+    input_per_mtok: null
+    output_per_mtok: null
+    effective_date: null
+    source_url: null
+    verified: false
+    note: Inactive — API arm not run (zero budget). Planning placeholder only; not a quote.
+
+  - slot: A2
+    provider: anthropic
+    model_id: null
+    input_per_mtok: null
+    output_per_mtok: null
+    effective_date: null
+    source_url: null
+    verified: false
+    note: Inactive — API arm not run (zero budget). Planning placeholder only; not a quote.
+
+gpu:
+  rental_usd_per_hour: 0.00
+  note: Zero-budget release (2026-12-17). Free-tier GPU only (Kaggle T4x2 primary, Colab backup); no paid rental. Record wall-clock and GPU hours in manifests and t8_cost.
