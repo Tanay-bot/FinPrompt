@@ -182,6 +182,7 @@ def run_grid(
     dataset_repo: str | None = None,
     dataset_seed: int = 944601,
     dataset_sha256: str | None = None,
+    dataset_n: int | None = None,
     config_set: dict[str, Any] | None = None,
     notes: str = "",
     repo_dir: str | Path | None = None,
@@ -224,6 +225,10 @@ def run_grid(
         example_list = list(task.load_split(split, dataset_revision))
     if not example_list:
         raise ValueError("no examples to run")
+    if dataset_n is not None and int(dataset_n) < len(example_list):
+        raise ValueError(
+            f"dataset_n ({dataset_n}) must be >= number of examples ({len(example_list)})"
+        )
 
     out_dir = Path(runs_dir) / run_id
     predictions_path = out_dir / "predictions.jsonl"
@@ -488,7 +493,7 @@ def run_grid(
             "revision": dataset_revision,
             "split": split,
             "seed": int(dataset_seed),
-            "n": int(len(example_list)),
+            "n": int(dataset_n) if dataset_n is not None else int(len(example_list)),
             "sha256": dataset_sha256,
         },
         "models": [_adapter_model_entry(a) for a in adapter_list],

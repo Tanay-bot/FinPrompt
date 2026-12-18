@@ -14,6 +14,9 @@ This file is self-contained and normative for the repository; the chat planning 
   - **HF access:** the user requested `gtfintechlab/FOMC-RoBERTa` (gated manual, ~14-day review) and `meta-llama/Llama-3.1-8B-Instruct` (gated) on 2026-12-17. On 2026-12-17 `HF_TOKEN` (read) was checked: `meta-llama/Llama-3.1-8B-Instruct` is **approved** (HTTP 200 at pinned revision `0e9e39f2…`, L3 `access_approved: true`); `gtfintechlab/FOMC-RoBERTa` is **still awaiting review** (HTTP 403 `GatedRepo`, A0 `access_approved: false`).
   - **Zero-budget release.** The user has no budget for API calls or GPU rental. The API arm (A1, A2; 28 configs) is **not run** and is excluded from all results. The API hard cap is **$0.00**. Local models run on free-tier GPUs only (Kaggle Notebooks free GPU, 2× T4, primary; Google Colab free, backup); no paid rental. Part A uses 3 local models on 56 configs + the anchor; Part B uses 4 classifiers (L1, L2, L3, A0).
   - `GITHUB_TOKEN` and `HF_TOKEN` were saved in project secrets on 2026-12-17. W0 and W1 commits (`32b0429`, `c3e03f1`, `accfe6c`) are pushed to `origin/main`.
+- **Pre-run protocol amendments (2026-12-18, before any model inference):**
+  - **Part B candidate pool is all years** (all document types), τ = 0.90 (`configs/parser.yaml` `candidate_pool: all`); same-year is a diagnostic only (`same_year_diagnostic` in `runs/partb/summary.json`). Reason: on the full parsed corpus (1,327/1,327 docs, 0 failures, 273,344 units) the dataset `year` column does not match source-document years; only 34 of 476 aligned pairs share the year. Same-year alignment recovers 40/496 (8.1%) vs all-years 476/496 (96.0%), with 444 exact normalized matches and CER mean 0.0027. Rows aligned on a different document year carry `year_fallback: true`.
+  - **Part B extracted-run manifests record the full split size** (`dataset.n = 496`) through `run_grid(..., dataset_n=496)` even though inference runs on the aligned rows only; planned call counts stay per aligned example.
 - HF commit revisions for L1–L3 (fetched from the HF API on 2026-12-17) and the anchor are pinned in `configs/models.yaml` and are verified again at download. A1/A2 are disabled with `model_id: null` and cannot be selected.
 
 ## 1. What we build
@@ -21,7 +24,7 @@ This file is self-contained and normative for the repository; the chat planning 
 A measurement harness with two parts sharing one task interface, one scorer, one cache and one run-manifest format:
 
 - **Part A — prompt-format robustness.** 8 meaning-preserving perturbations; 16 OFAT configs + 40 seeded random configs = 56 configs for 3 local open-weights models; `FOMC-RoBERTa` anchor on bare sentences in the same harness. The 28-config API arm (A1, A2) is not run in this zero-budget release. Headline: accuracy spread (best − worst config) per model.
-- **Part B — error attribution.** Fetch 1,327 Federal Reserve documents, parse them with our own parser, align to the clean dataset sentences (same year, fuzzy ≥ 0.90), score clean vs extracted with the same classifiers (L1, L2, L3, A0), and decompose end-to-end error: `E2E − E_clean = (M_right + net_flips)/N`, where `M_right` counts missing (unaligned) examples that were clean-right and `net_flips` counts aligned flips only. `M/N + net_flips/N` is the special case where every missing example was clean-right (`M_right = M`).
+- **Part B — error attribution.** Fetch 1,327 Federal Reserve documents, parse them with our own parser, align to the clean dataset sentences (all years, fuzzy ≥ 0.90; same-year is a diagnostic; see §0), score clean vs extracted with the same classifiers (L1, L2, L3, A0), and decompose end-to-end error: `E2E − E_clean = (M_right + net_flips)/N`, where `M_right` counts missing (unaligned) examples that were clean-right and `net_flips` counts aligned flips only. `M/N + net_flips/N` is the special case where every missing example was clean-right (`M_right = M`).
 
 Per-model only — never pool models for the headline. Unparsed outputs count as incorrect. Every table reports n = 496.
 
@@ -140,7 +143,7 @@ Required keys: `schema_version, run_id, status ("complete"|"failed"), git_commit
 
 - `RawDoc {doc_id, doc_type, doc_year, url, fetched_utc, sha256, path, status}`; `doc_id` = `mm-###` / `pc-##` / `sp-####` from master-file order.
 - `Unit {unit_id, doc_id, doc_type, doc_year, url, unit_kind ("sentence"|"clause"), char_start, char_end, text}`.
-- `AlignmentRow {example_id, year, status ("aligned"|"missing"), reason, doc_id, unit_id, unit_kind, similarity, aligned, tau, ambiguous_candidates, cer, edits_ins, edits_del, edits_sub, clean_norm_len, ext_norm_len}`.
+- `AlignmentRow {example_id, year, status ("aligned"|"missing"), reason, doc_id, unit_id, unit_kind, similarity, aligned, tau, ambiguous_candidates, cer, edits_ins, edits_del, edits_sub, clean_norm_len, ext_norm_len}` (+ optional `year_fallback` flag when the matched document year differs from the dataset year).
 - `Decomposition {n, missing, missing_clean_right, missing_clean_wrong, e_clean, e2e, delta, flips_right_to_wrong, flips_wrong_to_right, net_flips, identity_ok, recovery}`; flip counts cover aligned examples only; `identity_ok` asserts the exact identity `e2e - e_clean == (missing_clean_right + net_flips) / n` within 1e-12. The shortened form `(missing + net_flips) / n` holds only when `missing_clean_wrong == 0`.
 
 ## 5. Interfaces
@@ -190,12 +193,15 @@ class Budget:
 
 # runners/orchestrator.py
 run_grid(*, task, adapters, configs, split, dataset_revision, run_id, runs_dir, cache, budget,
-         render_fn, require_clean=True) -> RunResult  # RunResult(run_id, manifest_path, predictions_path, counts, spend_usd)
+         render_fn, require_clean=True, examples=None, dataset_n=None) -> RunResult  # RunResult(run_id, manifest_path, predictions_path, counts, spend_usd)
+# `dataset_n` records the full split size in manifest.dataset.n (default len(examples)); Part B passes 496.
 
 # attribute/
 fetch_sources(master_dir, out_dir, rate_per_s=1.0) -> list[FetchRecord]
 parse_document(raw_doc: RawDoc, parser_cfg: dict) -> list[Unit]
-align_example(example: Example, units: list[Unit], tau: float) -> AlignmentRow
+align_example(example: Example, units: list[Unit], tau: float, *, ignore_year: bool = False) -> AlignmentRow
+# Primary pool: all years (configs/parser.yaml candidate_pool: all -> ignore_year=True in run_part_b.py);
+# ignore_year=False searches same-year units only and is used for the same-year diagnostic.
 evaluate_pair(clean_preds, extracted_preds, align_rows, n) -> Decomposition
 ```
 

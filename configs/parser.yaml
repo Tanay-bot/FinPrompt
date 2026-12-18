@@ -161,6 +161,13 @@ pdf:
 tau_primary: 0.90
 tau_sweep: [0.80, 0.90, 0.95]
 
+# Candidate pool (pre-run amendment 2026-12-18, docs/DESIGN.md §0): the dataset
+# year column does not match source-document years (only 34/476 aligned pairs
+# share the year), so the primary pool is all years (all document types).
+# Same-year alignment stays as a diagnostic only.
+candidate_pool: all
+candidate_pool_diagnostic: same-year
+
 # Master files: 1,327 public Federal Reserve documents (230 minutes, 63 press
 # conferences, 1,034 speeches) pinned to one upstream commit. Must match
 # attribute/fetch_sources.py MASTER_SPECS and its sha256 pins.

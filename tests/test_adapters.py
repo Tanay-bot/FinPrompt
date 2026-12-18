@@ -565,6 +565,25 @@ def test_mixed_adapters_planned_count(tmp_path):
     assert set(manifest["decode"]["by_slot"]) == {"L1", "A0"}
 
 
+def test_run_grid_dataset_n_override_records_full_split_size(tmp_path):
+    repo = init_repo(tmp_path / "repo")
+    task = FakeTask()
+    llm = FakeLLMAdapter(parse_fn=task.parse_output)
+    examples = task.load_split("test", REV)[:2]
+    result = run_once(
+        tmp_path, repo, adapter=[llm], configs=[make_configs()[0]], task=task,
+        render_fn=make_render_fn(), examples=examples, dataset_n=5,
+    )
+    manifest = json.loads(Path(result.manifest_path).read_text(encoding="utf-8"))
+    assert manifest["dataset"]["n"] == 5
+    assert result.counts["planned"] == 2  # calls cover the selected examples only
+    with pytest.raises(ValueError, match="dataset_n"):
+        run_once(
+            tmp_path, repo, adapter=[llm], configs=[make_configs()[0]], task=task,
+            render_fn=make_render_fn(), examples=examples, dataset_n=1, run_id="run-too-small",
+        )
+
+
 def test_parse_failure_counted_incorrect(tmp_path):
     repo = init_repo(tmp_path / "repo")
     task = FakeTask()
