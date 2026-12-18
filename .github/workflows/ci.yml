@@ -37,7 +37,7 @@ jobs:
       - name: Frozen grids and demo metadata
         run: python scripts/make_grids.py --check
 
-      # W3/W4: once scripts/build_report.py exists, add this step before the verifier:
-      #   python scripts/build_report.py --check --fixtures tests/fixtures
+      - name: Report builder fixture check (deterministic, schema valid)
+        run: python scripts/build_report.py --check --fixtures tests/fixtures
       - name: Release verifier (pre-results mode)
         run: python scripts/verify_release.py --ci
