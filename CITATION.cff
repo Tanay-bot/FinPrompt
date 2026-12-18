@@ -1,0 +1,265 @@
+cff-version: 1.2.0
+message: "If you use finprompt, please cite it as below. Please also cite the source papers listed under references."
+title: "finprompt: Prompt-Format Robustness and Extraction-Error Attribution for FOMC Stance Classification"
+abstract: >-
+  finprompt is a measurement harness for FOMC hawkish/dovish/neutral sentence
+  classification. Part A measures accuracy spread, per-factor effects and
+  label-distribution shift across 56 prompt-format configurations for
+  open-weights language models, with a format-invariant FOMC-RoBERTa anchor in
+  the same harness. Part B parses 1,327 Federal Reserve documents, aligns
+  benchmark sentences to extracted text, and decomposes end-to-end error into
+  missing examples and aligned prediction flips. Code is MIT. The FOMC dataset
+  and FOMC-RoBERTa are CC BY-NC 4.0 and are not redistributed.
+type: software
+version: "0.1.0"
+license: MIT
+repository-code: "https://github.com/Tanay-bot/FinPrompt"
+url: "https://github.com/Tanay-bot/FinPrompt"
+keywords:
+  - FOMC
+  - monetary policy
+  - financial NLP
+  - prompt-format robustness
+  - extraction-error attribution
+  - benchmark
+  - reproducibility
+authors:
+  - name: "finprompt contributors"
+references:
+  - type: conference-paper
+    title: "Trillion Dollar Words: A New Financial Dataset, Task & Market Analysis"
+    authors:
+      - family-names: Shah
+        given-names: Agam
+      - family-names: Paturi
+        given-names: Suvan
+      - family-names: Chava
+        given-names: Sudheer
+    year: 2023
+    collection-title: "Proceedings of the 61st Annual Meeting of the Association for Computational Linguistics (Volume 1: Long Papers)"
+    publisher:
+      name: "Association for Computational Linguistics"
+    start: 6664
+    end: 6679
+    doi: "10.18653/v1/2023.acl-long.368"
+    url: "https://aclanthology.org/2023.acl-long.368/"
+  - type: article
+    title: "Zero is Not Hero Yet: Benchmarking Zero-Shot Performance of LLMs for Financial Tasks"
+    authors:
+      - family-names: Shah
+        given-names: Agam
+      - family-names: Chava
+        given-names: Sudheer
+    year: 2023
+    url: "https://arxiv.org/abs/2305.16633"
+    doi: "10.48550/arXiv.2305.16633"
+  - type: conference-paper
+    title: "Financial Language Model Evaluation (FLaME)"
+    authors:
+      - family-names: Matlin
+        given-names: Glenn
+      - family-names: Okamoto
+        given-names: Mika
+      - family-names: Pardawala
+        given-names: Huzaifa
+      - family-names: Yang
+        given-names: Yang
+      - family-names: Chava
+        given-names: Sudheer
+    year: 2025
+    collection-title: "Findings of the Association for Computational Linguistics: ACL 2025"
+    publisher:
+      name: "Association for Computational Linguistics"
+    start: 22633
+    end: 22679
+    doi: "10.18653/v1/2025.findings-acl.1164"
+    url: "https://aclanthology.org/2025.findings-acl.1164/"
+  - type: conference-paper
+    title: "Quantifying Language Models' Sensitivity to Spurious Features in Prompt Design or: How I learned to start worrying about prompt formatting"
+    authors:
+      - family-names: Sclar
+        given-names: Melanie
+      - family-names: Choi
+        given-names: Yejin
+      - family-names: Tsvetkov
+        given-names: Yulia
+      - family-names: Suhr
+        given-names: Alane
+    year: 2024
+    collection-title: "International Conference on Learning Representations (ICLR 2024)"
+    url: "https://arxiv.org/abs/2310.11324"
+    doi: "10.48550/arXiv.2310.11324"
+  - type: conference-paper
+    title: "Systematic Evaluation of Long-Context LLMs on Financial Concepts"
+    authors:
+      - family-names: Gupta
+        given-names: Lavanya
+      - family-names: Sharma
+        given-names: Saket
+      - family-names: Zhao
+        given-names: Yiyun
+    year: 2024
+    collection-title: "Proceedings of the 2024 Conference on Empirical Methods in Natural Language Processing: Industry Track"
+    publisher:
+      name: "Association for Computational Linguistics"
+    start: 1163
+    end: 1175
+    doi: "10.18653/v1/2024.emnlp-industry.88"
+    url: "https://aclanthology.org/2024.emnlp-industry.88/"
+  - type: conference-paper
+    title: "Optimizing LLM Based Retrieval Augmented Generation Pipelines in the Financial Domain"
+    authors:
+      - family-names: Zhao
+        given-names: Yiyun
+      - family-names: Singh
+        given-names: Prateek
+      - family-names: Bhathena
+        given-names: Hanoz
+      - family-names: Ramos
+        given-names: Bernardo
+      - family-names: Joshi
+        given-names: Aviral
+      - family-names: Gadiyaram
+        given-names: Swaroop
+      - family-names: Sharma
+        given-names: Saket
+    year: 2024
+    collection-title: "Proceedings of the 2024 Conference of the North American Chapter of the Association for Computational Linguistics: Human Language Technologies (Volume 6: Industry Track)"
+    publisher:
+      name: "Association for Computational Linguistics"
+    start: 279
+    end: 294
+    doi: "10.18653/v1/2024.naacl-industry.23"
+    url: "https://aclanthology.org/2024.naacl-industry.23/"
+  - type: conference-paper
+    title: "Financial Named Entity Recognition: How Far Can LLM Go?"
+    authors:
+      - family-names: Lu
+        given-names: Yi-Te
+      - family-names: Huo
+        given-names: Yintong
+    year: 2025
+    collection-title: "Proceedings of the Joint Workshop of the 9th Financial Technology and Natural Language Processing (FinNLP), the 6th Financial Narrative Processing (FNP), and the 1st Workshop on Large Language Models for Finance and Legal (LLMFinLegal)"
+    publisher:
+      name: "Association for Computational Linguistics"
+    start: 164
+    end: 168
+    url: "https://aclanthology.org/2025.finnlp-1.15/"
+  - type: conference-paper
+    title: "Large Language Models as Financial Data Annotators: A Study on Effectiveness and Efficiency"
+    authors:
+      - family-names: Aguda
+        given-names: Toyin D.
+      - family-names: Siddagangappa
+        given-names: Suchetha
+      - family-names: Kochkina
+        given-names: Elena
+      - family-names: Kaur
+        given-names: Simerjot
+      - family-names: Wang
+        given-names: Dongsheng
+      - family-names: Smiley
+        given-names: Charese
+    year: 2024
+    collection-title: "Proceedings of the 2024 Joint International Conference on Computational Linguistics, Language Resources and Evaluation (LREC-COLING 2024)"
+    publisher:
+      name: "ELRA and ICCL"
+    start: 10124
+    end: 10145
+    url: "https://aclanthology.org/2024.lrec-main.885/"
+  - type: conference-paper
+    title: "LLM を用いたタカハトセンチメント付与タスクの検証"
+    authors:
+      - family-names: Kawahara
+        given-names: Takanobu
+    year: 2024
+    collection-title: "Proceedings of the 30th Annual Meeting of the Association for Natural Language Processing (NLP2024)"
+    start: 1553
+    end: 1558
+    url: "https://anlp.jp/proceedings/annual_meeting/2024/pdf_dir/C6-1.pdf"
+  - type: article
+    title: "Analysis and Mitigation of ChatGPT's Dovish Bias on Classifying Fedspeak"
+    authors:
+      - family-names: Mantion
+        given-names: Amaury
+      - family-names: Kianmanesh Rad
+        given-names: Melvin
+      - family-names: Morel
+        given-names: Christophe
+      - family-names: Faure
+        given-names: Romain
+      - family-names: Schillaci
+        given-names: Zachary
+    year: 2024
+    url: "https://ssrn.com/abstract=4769112"
+    doi: "10.2139/ssrn.4769112"
+  - type: article
+    title: "LabelFusion-TS: Fusing Large Language Models, Transformer Encoders, and Financial Time Series for Monetary-Policy Stance Classification"
+    authors:
+      - family-names: Schlee
+        given-names: Michael
+      - family-names: Lukassen
+        given-names: Fabian
+      - family-names: Weisser
+        given-names: Christoph
+    year: 2026
+    url: "https://arxiv.org/abs/2608.11753"
+    doi: "10.48550/arXiv.2608.11753"
+  - type: conference-paper
+    title: "Op-Fed: Opinion, Stance, and Monetary Policy Annotations on FOMC Transcripts Using Active Learning"
+    authors:
+      - family-names: Kanganis
+        given-names: Alisa
+      - family-names: Keith
+        given-names: Katherine A.
+    year: 2026
+    collection-title: "Findings of the Association for Computational Linguistics: ACL 2026"
+    publisher:
+      name: "Association for Computational Linguistics"
+    start: 676
+    end: 699
+    doi: "10.18653/v1/2026.findings-acl.32"
+    url: "https://aclanthology.org/2026.findings-acl.32/"
+  - type: conference-paper
+    title: "BizBench: A Quantitative Reasoning Benchmark for Business and Finance"
+    authors:
+      - family-names: Krumdick
+        given-names: Michael
+      - family-names: Koncel-Kedziorski
+        given-names: Rik
+      - family-names: Lai
+        given-names: Viet Dac
+      - family-names: Reddy
+        given-names: Varshini
+      - family-names: Lovering
+        given-names: Charles
+      - family-names: Tanner
+        given-names: Chris
+    year: 2024
+    collection-title: "Proceedings of the 62nd Annual Meeting of the Association for Computational Linguistics (Volume 1: Long Papers)"
+    publisher:
+      name: "Association for Computational Linguistics"
+    start: 8309
+    end: 8332
+    doi: "10.18653/v1/2024.acl-long.452"
+    url: "https://aclanthology.org/2024.acl-long.452/"
+  - type: article
+    title: "PIXIU: A Large Language Model, Instruction Data and Evaluation Benchmark for Finance"
+    authors:
+      - family-names: Xie
+        given-names: Qianqian
+      - family-names: Han
+        given-names: Weiguang
+      - family-names: Zhang
+        given-names: Xiao
+      - family-names: Lai
+        given-names: Yanzhao
+      - family-names: Peng
+        given-names: Min
+      - family-names: Lopez-Lira
+        given-names: Alejandro
+      - family-names: Huang
+        given-names: Jimin
+    year: 2023
+    url: "https://arxiv.org/abs/2306.05443"
+    doi: "10.48550/arXiv.2306.05443"
