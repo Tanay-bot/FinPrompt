@@ -3,8 +3,9 @@
 # verified again at download. Zero-budget release (2026-12-17): A1/A2 are NOT run
 # (enabled:false, model_id:null, no API keys); runners reject any selected slot
 # whose model_id, revision or tokenizer_revision is null or starts with PIN-.
-# Gated slots (L3, A0): HF access requested 2026-12-17, approvals pending; see
-# docs/DESIGN.md for fallback rules.
+# Gated slots: L3 access approved and verified 2026-12-17 (HTTP 200 at the
+# pinned revision); A0 manual review still pending (access_approved: false).
+# See docs/DESIGN.md for fallback rules.
 
 version: "1.1"
 updated: "2026-12-17"
@@ -52,9 +53,9 @@ models:
     configs: 56
     enabled: true
     gated: true
-    access_approved: false
+    access_approved: true
     license: Llama-3.1-Community
-    notes: Gated (manual). HF access requested 2026-12-17, approval pending. If approval is missing at run time, disable this slot, run L1+L2, and record the deviation.
+    notes: Gated (manual). HF access approved and verified 2026-12-17 at the pinned revision. If access is missing at run time, disable this slot, run L1+L2, and record the deviation.
 
   - slot: A0
     provider: huggingface

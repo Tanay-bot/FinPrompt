@@ -11,9 +11,9 @@ This file is self-contained and normative for the repository; the chat planning 
 - Final `docs/PRIOR-ART.md` is written in W4 by `docs-priorart` from the gate report and one fresh search.
 - **Day 0 decisions (2026-12-17):**
   - **GitHub remote:** `https://github.com/Tanay-bot/FinPrompt.git` (public, empty, default branch `main`). Repo stays public at launch; LICENSE/CITATION holder is **finprompt contributors**; git author is `Tanay-bot <Tanay-bot@users.noreply.github.com>`.
-  - **HF access:** the user requested `gtfintechlab/FOMC-RoBERTa` (gated manual, ~14-day review) and `meta-llama/Llama-3.1-8B-Instruct` (gated) on 2026-12-17. Approvals are pending. `HF_TOKEN` is not yet in project secrets.
+  - **HF access:** the user requested `gtfintechlab/FOMC-RoBERTa` (gated manual, ~14-day review) and `meta-llama/Llama-3.1-8B-Instruct` (gated) on 2026-12-17. On 2026-12-17 `HF_TOKEN` (read) was checked: `meta-llama/Llama-3.1-8B-Instruct` is **approved** (HTTP 200 at pinned revision `0e9e39f2…`, L3 `access_approved: true`); `gtfintechlab/FOMC-RoBERTa` is **still awaiting review** (HTTP 403 `GatedRepo`, A0 `access_approved: false`).
   - **Zero-budget release.** The user has no budget for API calls or GPU rental. The API arm (A1, A2; 28 configs) is **not run** and is excluded from all results. The API hard cap is **$0.00**. Local models run on free-tier GPUs only (Kaggle Notebooks free GPU, 2× T4, primary; Google Colab free, backup); no paid rental. Part A uses 3 local models on 56 configs + the anchor; Part B uses 4 classifiers (L1, L2, L3, A0).
-  - `GITHUB_TOKEN` and `HF_TOKEN` are not yet in project secrets; the W0 freeze is committed locally and pushed when the token arrives.
+  - `GITHUB_TOKEN` and `HF_TOKEN` were saved in project secrets on 2026-12-17. W0 and W1 commits (`32b0429`, `c3e03f1`, `accfe6c`) are pushed to `origin/main`.
 - HF commit revisions for L1–L3 (fetched from the HF API on 2026-12-17) and the anchor are pinned in `configs/models.yaml` and are verified again at download. A1/A2 are disabled with `model_id: null` and cannot be selected.
 
 ## 1. What we build

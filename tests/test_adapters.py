@@ -699,7 +699,13 @@ def test_registry_selection_rules(models_cfg):
     assert entry["model_id"] == "Qwen/Qwen2.5-7B-Instruct"
     assert select_slot(models_cfg, "L2")["model_id"] == "mistralai/Mistral-7B-Instruct-v0.3"
 
-    for slot in ("L3", "A0"):  # gated, access_approved is false
+    # L3 approval was verified 2026-12-17 at the pinned revision.
+    assert select_slot(models_cfg, "L3")["model_id"] == "meta-llama/Llama-3.1-8B-Instruct"
+    pending = copy.deepcopy(models_cfg)
+    _slot_entry(pending, "L3")["access_approved"] = False
+    with pytest.raises(RegistryError):  # gated slot needs access_approved: true
+        select_slot(pending, "L3")
+    for slot in ("A0",):  # gated manual, access still awaiting review
         with pytest.raises(RegistryError):
             select_slot(models_cfg, slot)
     for slot in ("A1", "A2"):  # disabled in the zero-budget release
@@ -709,9 +715,7 @@ def test_registry_selection_rules(models_cfg):
         select_slot(models_cfg, "NOPE")
 
     approved = copy.deepcopy(models_cfg)
-    _slot_entry(approved, "L3")["access_approved"] = True
     _slot_entry(approved, "A0")["access_approved"] = True
-    assert select_slot(approved, "L3")["model_id"] == "meta-llama/Llama-3.1-8B-Instruct"
     assert select_slot(approved, "A0")["model_id"] == "gtfintechlab/FOMC-RoBERTa"
 
     bad = copy.deepcopy(models_cfg)
