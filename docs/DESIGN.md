@@ -10,7 +10,7 @@ This file is self-contained and normative for the repository; the chat planning 
 - **Human gate sign-off: `Signed: Tanay (user), 2026-12-17, verdict PASS_BOTH`.**
 - Final `docs/PRIOR-ART.md` is written in W4 by `docs-priorart` from the gate report and one fresh search.
 - **Day 0 decisions (2026-12-17):**
-  - **GitHub remote:** `https://github.com/Tanay-bot/FinPrompt.git` (public, empty, default branch `main`). Repo stays public at launch; LICENSE/CITATION holder is **finprompt contributors**; git author is `Tanay-bot <Tanay-bot@users.noreply.github.com>`.
+  - **GitHub remote:** `https://github.com/Tanay-bot/FinPrompt.git` (public, default branch `main`). Repo stays public at launch; LICENSE/CITATION holder is **finprompt contributors**; git author is `Tanay-bot <Tanay-bot@users.noreply.github.com>`.
   - **HF access:** the user requested `gtfintechlab/FOMC-RoBERTa` (gated manual, ~14-day review) and `meta-llama/Llama-3.1-8B-Instruct` (gated) on 2026-12-17. On 2026-12-17 `HF_TOKEN` (read) was checked: `meta-llama/Llama-3.1-8B-Instruct` is **approved** (HTTP 200 at pinned revision `0e9e39f2…`, L3 `access_approved: true`); `gtfintechlab/FOMC-RoBERTa` is **still awaiting review** (HTTP 403 `GatedRepo`, A0 `access_approved: false`).
   - **Zero-budget release.** The user has no budget for API calls or GPU rental. The API arm (A1, A2; 28 configs) is **not run** and is excluded from all results. The API hard cap is **$0.00**. Local models run on free-tier GPUs only (Kaggle Notebooks free GPU, 2× T4, primary; Google Colab free, backup); no paid rental. Part A uses 3 local models on 56 configs + the anchor; Part B uses 4 classifiers (L1, L2, L3, A0).
   - `GITHUB_TOKEN` and `HF_TOKEN` were saved in project secrets on 2026-12-17. W0 and W1 commits (`32b0429`, `c3e03f1`, `accfe6c`) are pushed to `origin/main`.
@@ -249,7 +249,7 @@ Python 3.12 (workspace), `requires-python = ">=3.11"`. Extras: `core` (huggingfa
 ## 11. W0 checklist (Day 0, 2026-12-17)
 
 - [x] User read the two gate sources and signed section 0 (`Tanay`, 2026-12-17, PASS_BOTH).
-- [ ] GitHub: remote set to `https://github.com/Tanay-bot/FinPrompt.git`; W0 freeze committed locally. **GITHUB_TOKEN not yet saved** — save it at Settings → Project settings → Secrets, then push to `main`.
-- [ ] HF access: requested for `gtfintechlab/FOMC-RoBERTa` (gated manual, ~14-day review) and `meta-llama/Llama-3.1-8B-Instruct` on 2026-12-17. **HF_TOKEN not yet saved** — save it at Settings → Project settings → Secrets before gated downloads.
+- [x] GitHub: remote set to `https://github.com/Tanay-bot/FinPrompt.git`; `GITHUB_TOKEN` saved 2026-12-17; W0 and W1 commits pushed to `main` (through `c636082`).
+- [x] HF access: requested for `gtfintechlab/FOMC-RoBERTa` (gated manual, ~14-day review) and `meta-llama/Llama-3.1-8B-Instruct` on 2026-12-17; `HF_TOKEN` saved 2026-12-17. Current approval state is recorded in §0 and `configs/models.yaml`.
 - [x] Zero-budget decision recorded: no API keys; API arm A1/A2 disabled (`model_id: null`); cap $0.00; compute path = free-tier GPU (Kaggle 2× T4 primary, Colab backup), no rental.
 - [x] W0 freeze files: `docs/DESIGN.md`, `configs/base.yaml`, `configs/models.yaml`, `configs/prices.yaml`, `.gitignore`, `LICENSE` (MIT, holder `finprompt contributors`).

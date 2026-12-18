@@ -705,9 +705,8 @@ def test_registry_selection_rules(models_cfg):
     _slot_entry(pending, "L3")["access_approved"] = False
     with pytest.raises(RegistryError):  # gated slot needs access_approved: true
         select_slot(pending, "L3")
-    for slot in ("A0",):  # gated manual, access still awaiting review
-        with pytest.raises(RegistryError):
-            select_slot(models_cfg, slot)
+    with pytest.raises(RegistryError):  # A0 gated manual, access still awaiting review
+        select_slot(models_cfg, "A0")
     for slot in ("A1", "A2"):  # disabled in the zero-budget release
         with pytest.raises(RegistryError):
             select_slot(models_cfg, slot)
