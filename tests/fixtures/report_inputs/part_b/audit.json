@@ -1,0 +1,12 @@
+{
+  "n": 9,
+  "confirmed": 8,
+  "precision": 0.8888888888888888,
+  "ci95": [
+    0.5649937852319399,
+    0.9801096286728695
+  ],
+  "low_similarity_flagged": 2,
+  "missing_checked": 3,
+  "notes": "synthetic fixture audit"
+}

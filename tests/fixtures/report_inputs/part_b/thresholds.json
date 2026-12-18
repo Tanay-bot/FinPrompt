@@ -1,0 +1,101 @@
+{
+  "0.80": {
+    "n": 12,
+    "aligned": 11,
+    "missing": 1,
+    "recovery": 0.9166666666666666,
+    "cer_mean": 0.035,
+    "classifiers": {
+      "L1": {
+        "e_clean": 0.25,
+        "e2e": 0.25,
+        "delta_pp": 0.0,
+        "delta_ci95": [
+          -8.3333,
+          8.3333
+        ],
+        "missing": 1,
+        "missing_clean_right": 0,
+        "identity_ok": true
+      },
+      "A0": {
+        "e_clean": 0.25,
+        "e2e": 0.3333333333333333,
+        "delta_pp": 8.333333333333332,
+        "delta_ci95": [
+          0.0,
+          16.6667
+        ],
+        "missing": 1,
+        "missing_clean_right": 1,
+        "identity_ok": true
+      }
+    }
+  },
+  "0.90": {
+    "n": 12,
+    "aligned": 9,
+    "missing": 3,
+    "recovery": 0.75,
+    "cer_mean": 0.032,
+    "classifiers": {
+      "L1": {
+        "e_clean": 0.25,
+        "e2e": 0.3333333333333333,
+        "delta_pp": 8.333333333333332,
+        "delta_ci95": [
+          0.0,
+          16.6667
+        ],
+        "missing": 3,
+        "missing_clean_right": 1,
+        "identity_ok": true
+      },
+      "A0": {
+        "e_clean": 0.25,
+        "e2e": 0.4166666666666667,
+        "delta_pp": 16.666666666666664,
+        "delta_ci95": [
+          0.0,
+          33.3333
+        ],
+        "missing": 3,
+        "missing_clean_right": 2,
+        "identity_ok": true
+      }
+    }
+  },
+  "0.95": {
+    "n": 12,
+    "aligned": 6,
+    "missing": 6,
+    "recovery": 0.5,
+    "cer_mean": 0.012,
+    "classifiers": {
+      "L1": {
+        "e_clean": 0.25,
+        "e2e": 0.4166666666666667,
+        "delta_pp": 16.666666666666664,
+        "delta_ci95": [
+          0.0,
+          33.3333
+        ],
+        "missing": 6,
+        "missing_clean_right": 3,
+        "identity_ok": true
+      },
+      "A0": {
+        "e_clean": 0.25,
+        "e2e": 0.5,
+        "delta_pp": 25.0,
+        "delta_ci95": [
+          8.3333,
+          41.6667
+        ],
+        "missing": 6,
+        "missing_clean_right": 4,
+        "identity_ok": true
+      }
+    }
+  }
+}

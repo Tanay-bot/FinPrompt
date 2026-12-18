@@ -5,7 +5,12 @@ numbers are hand-computed in the comments beside each assertion.
 """
 from __future__ import annotations
 
+import copy
+import csv
+import hashlib
+import json
 import math
+import subprocess
 import sys
 from pathlib import Path
 
@@ -16,7 +21,11 @@ ROOT = Path(__file__).resolve().parents[1]
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
-from report import metrics, stats  # noqa: E402
+from report import build as rb  # noqa: E402
+from report import figures, metrics, stats, tables  # noqa: E402
+
+FIXTURES = ROOT / "tests" / "fixtures"
+FIXTURE_INPUTS = FIXTURES / "report_inputs"
 
 # --------------------------------------------------------------------- stats
 
@@ -609,3 +618,450 @@ def test_exported_values_are_json_friendly():
     ci = stats.wilson_ci(3, 10)
     assert all(isinstance(x, float) for x in ci)
     assert all(math.isfinite(x) for x in res["delta_ci95"])
+
+
+# ------------------------------------------------------- W3 report builder
+
+
+def _fixture_inputs():
+    return rb.load_fixture_inputs(FIXTURES)
+
+
+def test_fixture_inputs_load_and_analyze():
+    inputs = _fixture_inputs()
+    assert len(inputs.runs) == 4
+    analytics = rb.compute_analytics(inputs)
+    assert analytics["dataset"]["n"] == 12
+    assert analytics["dataset"]["label_counts"] == {"dovish": 4, "hawkish": 4, "neutral": 4}
+    assert analytics["model_order"] == ["L1", "A0"]
+    l1 = analytics["models"]["L1"]
+    assert l1["n_configs"] == 56 and l1["base_config"] == "cfg-cef9e7ea"
+    assert l1["base_accuracy"] == pytest.approx(9 / 12)
+    assert l1["accuracy_spread_pp"] == pytest.approx(100 * (9 - 5) / 12)
+    assert l1["best"]["config_id"] == "cfg-cef9e7ea"
+    assert l1["worst"]["accuracy"] == pytest.approx(5 / 12)
+    assert len(l1["per_config"]) == 56
+    assert sum(pc["unparsed"] for pc in l1["per_config"]) == 1  # one unparsed output in config index 7
+    assert set(l1["per_factor"]) == {
+        "separator", "order", "verbalizer", "casing", "whitespace", "delimiter", "enumeration", "shots"
+    }
+    assert l1["per_factor"]["separator"]["levels"]["newline"] == {"delta_pp": 0.0, "p_raw": 1.0, "p_holm": 1.0}
+    assert l1["mcnemar_best_worst"]["b"] == 0 and l1["mcnemar_best_worst"]["c"] == 4
+    assert l1["random_grid"]["n_configs"] == 40 and len(l1["random_grid"]["rows"]) == 40
+    a0 = analytics["models"]["A0"]
+    assert a0["accuracy_spread_pp"] == 0.0
+    assert all(abs(pc["accuracy"] - 10 / 12) < 1e-12 for pc in a0["per_config"])
+    pb = analytics["part_b"]
+    assert pb["aligned"] == 9 and pb["missing"] == 3 and pb["recovery"] == pytest.approx(0.75)
+    assert pb["missing_reasons"] == {"below threshold": 1, "no candidate": 1, "parse failure": 1}
+    assert pb["classifier_order"] == ["L1", "A0"]
+    c_l1 = pb["classifiers"]["L1"]
+    assert c_l1["missing"] == 3 and c_l1["missing_clean_right"] == 1 and c_l1["missing_clean_wrong"] == 2
+    assert c_l1["flips"] == {"clean_right_to_extracted_wrong": 1, "clean_wrong_to_extracted_right": 1}
+    assert c_l1["identity_ok"] is True
+    assert c_l1["delta_pp"] == pytest.approx(100 / 12)
+    c_a0 = pb["classifiers"]["A0"]
+    assert c_a0["missing_clean_right"] == 2 and c_a0["missing_clean_wrong"] == 1
+    assert c_a0["delta_pp"] == pytest.approx(200 / 12)
+    assert c_a0["identity_ok"] is True
+
+
+def test_metrics_document_schema_and_values():
+    analytics = rb.compute_analytics(_fixture_inputs())
+    doc = rb.compute_metrics(analytics, git_commit="fixtures", generated_utc="2026-12-18T00:00:00Z")
+    assert rb.validate_metrics_structure(doc) == []
+    assert doc["schema_version"] == "1.0"
+    assert doc["dataset"]["n"] == 12 and doc["dataset"]["seed"] == 944601
+    assert doc["seeds"] == {"grid": 20261217, "bootstrap": 20261218, "audit": 20261219}
+    l1 = doc["part_a"]["models"]["L1"]
+    assert l1["n"] == 12 and l1["n_configs"] == 56 and l1["base_config"] == "cfg-cef9e7ea"
+    assert l1["accuracy_spread_pp"] == pytest.approx(100 / 3)
+    assert l1["best"] == {"config_id": "cfg-cef9e7ea", "accuracy": pytest.approx(0.75)}
+    gold = [2, 2, 1, 1, 0, 0, 2, 1, 0, 2, 1, 0]
+    base_pred = [2, 2, 1, 1, 1, 0, 2, 1, 0, 2, 2, 1]
+    assert l1["per_config"][0] == {
+        "config_id": "cfg-cef9e7ea", "accuracy": pytest.approx(0.75), "correct": 9, "unparsed": 0,
+        "weighted_f1": pytest.approx(metrics.weighted_f1(gold, base_pred)),
+    }
+    assert doc["part_a"]["models"]["A0"]["accuracy_spread_pp"] == 0.0
+    assert doc["part_a"]["models"]["A0"]["model_id"] == "synthetic/anchor-fixture"
+    pb = doc["part_b"]
+    assert pb["n"] == 12 and pb["tau"] == 0.90
+    assert pb["recovery"] == pytest.approx(0.75) and pb["recovery_ci95"][0] < 0.75 < pb["recovery_ci95"][1]
+    assert pb["cer"]["mean"] == pytest.approx(sum([0, 0, 1, 2, 3, 0, 1, 2, 4]) / 50 / 9)
+    assert pb["audit"]["n"] == 9 and pb["audit"]["confirmed"] == 8
+    assert pb["audit"]["precision"] == pytest.approx(8 / 9)
+    assert set(pb["thresholds"]) == {"0.80", "0.90", "0.95"}
+    cl1 = pb["classifiers"]["L1"]
+    assert cl1["missing"] == 3 and cl1["missing_clean_right"] == 1 and cl1["identity_ok"] is True
+    assert cl1["flips"] == {"clean_right_to_extracted_wrong": 1, "clean_wrong_to_extracted_right": 1}
+    assert cl1["e_clean"] == pytest.approx(0.25) and cl1["e2e"] == pytest.approx(1 / 3)
+    assert cl1["aligned_only_delta_pp"] == pytest.approx(0.0)
+    assert pb["classifiers"]["A0"]["delta_pp"] == pytest.approx(200 / 12)
+    assert doc["cost"] == {
+        "planned_calls": 85808, "realized_calls": 702, "gpu_hours": 0.0, "api_spend_usd": 0.0, "api_cap_usd": 0.0,
+    }
+    assert doc["provenance"]["manifests"] == [
+        "20261218T000000Z_parta_L1_all56.json",
+        "20261218T000001Z_parta_A0_bare.json",
+        "20261218T000002Z_partb_L1_base.json",
+        "20261218T000003Z_partb_A0_base.json",
+    ]
+    assert doc["provenance"]["all_dirty_false"] is True
+
+
+def test_headline_line_wording_and_anchor_fallback():
+    analytics = rb.compute_analytics(_fixture_inputs())
+    doc = rb.compute_metrics(analytics, git_commit="fixtures", generated_utc="2026-12-18T00:00:00Z")
+    line = doc["headline"]
+    assert line == rb.headline_line(doc)
+    assert line.startswith(
+        "Across 56 cosmetic prompt-format configurations on 12 FOMC sentences, accuracy spans **33.3 points**"
+    )
+    assert "synthetic/llm-fixture (L1)" in line
+    assert "worst `cfg-23a438bf` 41.7%" in line and "best `cfg-cef9e7ea` 75.0%" in line
+    assert "the fallback anchor A0 (synthetic/anchor-fixture, not FOMC-RoBERTa) spans **0.0**" in line
+    assert "adds **8.3 points** of end-to-end error" in line
+    # Real anchor identity: the template names FOMC-RoBERTa when A0 is that model.
+    real = copy.deepcopy(doc)
+    real["part_a"]["models"]["A0"]["model_id"] = "gtfintechlab/FOMC-RoBERTa"
+    assert "while FOMC-RoBERTa spans **0.0**" in rb.headline_line(real)
+    assert "fallback" not in rb.headline_line(real)
+    # Primary falls back to the first model when L1 is absent (never pooled).
+    no_l1 = copy.deepcopy(doc)
+    no_l1["part_a"]["models"]["L2"] = no_l1["part_a"]["models"].pop("L1")
+    no_l1["part_b"]["classifiers"]["L2"] = no_l1["part_b"]["classifiers"].pop("L1")
+    assert "(L2)" in rb.headline_line(no_l1)
+    with pytest.raises(ValueError):
+        rb.headline_line({**doc, "part_b": {**doc["part_b"], "classifiers": {}}})
+
+
+def test_tables_all_twelve_rendered_with_n(tmp_path):
+    inputs = _fixture_inputs()
+    analytics = rb.compute_analytics(inputs)
+    doc = rb.compute_metrics(analytics, git_commit="fixtures", generated_utc="2026-12-18T00:00:00Z")
+    rendered = tables.render_tables(analytics, doc)
+    assert list(rendered) == list(tables.TABLE_ORDER) and len(rendered) == 12
+    paths = tables.write_tables(rendered, tmp_path)
+    assert len(paths) == 12
+    for name, path in paths.items():
+        with path.open(newline="", encoding="utf-8") as fh:
+            rows = list(csv.reader(fh))
+        assert len(rows) >= 2, name
+        header = rows[0]
+        assert any(c == "n" or c.startswith("n_") for c in header), name
+        assert all(len(r) == len(header) for r in rows), name
+    with (tmp_path / "t6_decomposition.csv").open(newline="", encoding="utf-8") as fh:
+        t6 = list(csv.DictReader(fh))
+    assert [r["classifier"] for r in t6] == ["L1", "A0"]
+    assert t6[0]["missing_clean_right"] == "1" and t6[0]["missing_clean_wrong"] == "2"
+    assert t6[0]["delta_pp"] == "8.3" and t6[0]["identity_ok"] == "True"
+    assert t6[0]["e_clean"] == "25.0" and t6[0]["e2e"] == "33.3"
+    with (tmp_path / "t8_cost.csv").open(newline="", encoding="utf-8") as fh:
+        t8 = list(csv.DictReader(fh))
+    assert t8[-1]["run_id"] == "TOTAL" and t8[-1]["new_calls"] == "702"
+    assert len(t8) == 5
+    with (tmp_path / "t6b_threshold_sweep.csv").open(newline="", encoding="utf-8") as fh:
+        t6b = list(csv.DictReader(fh))
+    assert {r["tau"] for r in t6b} == {"0.80", "0.90", "0.95"} and len(t6b) == 6
+    with (tmp_path / "t7_audit.csv").open(newline="", encoding="utf-8") as fh:
+        t7 = list(csv.DictReader(fh))
+    assert t7[0]["n_sampled"] == "9" and t7[0]["precision"] == "88.9"
+    with (tmp_path / "t1_spread.csv").open(newline="", encoding="utf-8") as fh:
+        t1 = list(csv.DictReader(fh))
+    assert len(t1) == 6 and {r["grid"] for r in t1} == {"all56", "ofat", "random40"}
+    l1_all = next(r for r in t1 if r["model"] == "L1" and r["grid"] == "all56")
+    assert l1_all["best_acc"] == "75.0" and l1_all["worst_acc"] == "41.7" and l1_all["spread_pp"] == "33.3"
+
+
+def test_figures_are_deterministic_svgs(tmp_path):
+    inputs = _fixture_inputs()
+    analytics = rb.compute_analytics(inputs)
+    doc = rb.compute_metrics(analytics, git_commit="fixtures", generated_utc="2026-12-18T00:00:00Z")
+    paths_a = figures.build_figures(analytics, doc, tmp_path / "a")
+    paths_b = figures.build_figures(analytics, doc, tmp_path / "b")
+    assert list(paths_a) == list(figures.FIGURE_ORDER)
+    for name in figures.FIGURE_ORDER:
+        data_a = paths_a[name].read_bytes()
+        data_b = paths_b[name].read_bytes()
+        assert data_a == data_b, name
+        text = data_a.decode("utf-8")
+        assert "<svg" in text and text.startswith("<?xml")
+        assert "synthetic" not in text and "fomc-944601" not in text
+
+
+def test_build_report_deterministic_and_report_md(tmp_path):
+    inputs = _fixture_inputs()
+    out_a = tmp_path / "a"
+    out_b = tmp_path / "b"
+    doc_a = rb.build_report(inputs, out_a, git_commit="fixtures", generated_utc="2026-12-18T00:00:00Z")
+    rb.build_report(inputs, out_b, git_commit="fixtures", generated_utc="2026-12-18T12:34:56Z")
+    files_a = sorted(p.relative_to(out_a).as_posix() for p in out_a.rglob("*") if p.is_file())
+    files_b = sorted(p.relative_to(out_b).as_posix() for p in out_b.rglob("*") if p.is_file())
+    assert files_a == files_b
+    assert "metrics.json" in files_a and "REPORT.md" in files_a
+    assert "run_manifests/20261218T000000Z_parta_L1_all56.json" in files_a
+    for rel in files_a:
+        if rel == "metrics.json":
+            continue
+        assert (out_a / rel).read_bytes() == (out_b / rel).read_bytes(), rel
+    ma = json.loads((out_a / "metrics.json").read_text(encoding="utf-8"))
+    mb = json.loads((out_b / "metrics.json").read_text(encoding="utf-8"))
+    ma.pop("generated_utc")
+    mb.pop("generated_utc")
+    assert ma == mb
+    assert doc_a["generated_utc"] == "2026-12-18T00:00:00Z"
+    report_text = (out_a / "REPORT.md").read_text(encoding="utf-8")
+    assert report_text.splitlines()[0] == doc_a["headline"]
+    assert "n = 12" in report_text and "85,808" in report_text.replace("85808", "85,808")
+    assert "$0.00" in report_text
+    for name in tables.TABLE_ORDER:
+        assert "### " in report_text and (out_a / "tables" / f"{name}.csv").is_file()
+        assert report_text.count("|") > 0
+    manifests = sorted((out_a / "run_manifests").glob("*.json"))
+    assert len(manifests) == 4
+
+
+def test_build_report_cli_check_fixtures(capsys):
+    script = ROOT / "scripts" / "build_report.py"
+    proc = subprocess.run(
+        [sys.executable, str(script), "--check", "--fixtures", str(FIXTURES)],
+        cwd=str(ROOT), capture_output=True, text=True,
+    )
+    assert proc.returncode == 0, proc.stderr + proc.stdout
+    assert "CHECK OK" in proc.stdout and "22 files" in proc.stdout
+    import importlib.util
+
+    spec = importlib.util.spec_from_file_location("build_report_cli", script)
+    module = importlib.util.module_from_spec(spec)
+    assert spec.loader is not None
+    spec.loader.exec_module(module)
+    assert module.main(["--check", "--fixtures", str(FIXTURES)]) == 0
+    assert "CHECK OK" in capsys.readouterr().out
+
+
+def test_build_report_real_mode_check_and_failures(tmp_path, capsys):
+    import importlib.util
+
+    spec = importlib.util.spec_from_file_location("build_report_cli2", ROOT / "scripts" / "build_report.py")
+    cli = importlib.util.module_from_spec(spec)
+    assert spec.loader is not None
+    spec.loader.exec_module(cli)
+    report_dir = tmp_path / "report"
+    inputs = _fixture_inputs()
+    rb.build_report(inputs, report_dir, git_commit="abc123", generated_utc="2026-12-18T00:00:00Z")
+    base_args = [
+        "--runs-dir", str(FIXTURE_INPUTS / "runs"),
+        "--part-b-dir", str(FIXTURE_INPUTS / "part_b"),
+        "--report-dir", str(report_dir),
+        "--git-commit", "abc123",
+    ]
+    capsys.readouterr()
+    assert cli.main(base_args + ["--check", "--generated-utc", "2030-01-01T00:00:00Z"]) == 0
+    assert "CHECK OK" in capsys.readouterr().out
+    # Tampering with a table must make the check fail.
+    t2 = report_dir / "tables" / "t2_ofat.csv"
+    t2.write_text(t2.read_text(encoding="utf-8") + "extra,row\n", encoding="utf-8")
+    assert cli.main(base_args + ["--check"]) == 1
+    out = capsys.readouterr()
+    assert "t2_ofat.csv differs" in out.err
+    # Missing committed metrics.json is an error, not a silent rebuild.
+    (report_dir / "metrics.json").unlink()
+    assert cli.main(base_args + ["--check"]) == 1
+    assert "is missing" in capsys.readouterr().err
+    # Missing runs tree fails cleanly.
+    assert cli.main(["--runs-dir", str(tmp_path / "no_runs"), "--report-dir", str(tmp_path / "out")]) == 1
+    assert "ERROR" in capsys.readouterr().err
+
+
+def test_fixture_files_are_synthetic_and_manifest_valid():
+    sys.path.insert(0, str(ROOT / "scripts"))
+    try:
+        import verify_release as vr
+    finally:
+        sys.path.pop(0)
+    manifests = sorted((FIXTURE_INPUTS / "runs").glob("*/manifest.json"))
+    assert len(manifests) == 4
+    for path in manifests:
+        man = json.loads(path.read_text(encoding="utf-8"))
+        assert vr.validate_manifest(man) == []
+        assert man["status"] == "complete" and man["git_dirty"] is False
+        assert "synthetic fixture" in man["notes"]
+        assert man["dataset"]["n"] == 12
+    for path in FIXTURE_INPUTS.rglob("*"):
+        if path.is_file():
+            assert path.stat().st_size < 1024 * 1024
+            assert path.suffix in {".json", ".jsonl", ".csv"}
+
+
+def _write_real_style_runs(base: Path, n: int = 496) -> tuple[Path, Path]:
+    """Generate a synthetic 496-example runs tree in a temp dir (not committed)."""
+    grid = rb.load_grids()
+    config_order = grid["local_order"]
+    repo = "gtfintechlab/fomc_communication"
+    rev = "6b0283f55f0005a6d38d49f271d795c21fccc1a3"
+    ids = [f"fomc-944601-test-{i:04d}" for i in range(n)]
+    gold = [0 if i % 3 == 0 else (1 if i % 3 == 1 else 2) for i in range(n)]
+    token = {0: "dovish", 1: "hawkish", 2: "neutral"}
+    runs_dir = base / "runs"
+
+    def row(run_id, slot, model_id, model_rev, cid, j, pred):
+        parsed = pred is not None
+        return {
+            "run_id": run_id, "example_id": ids[j], "slot": slot, "model_id": model_id,
+            "model_revision": model_rev, "config_id": cid,
+            "prompt_hash": hashlib.sha256(f"{run_id}|{cid}|{j}".encode()).hexdigest(),
+            "raw_output": token[pred] if parsed else "", "gold_label": gold[j],
+            "predicted_label": pred if parsed else None, "parsed": parsed,
+            "correct": bool(parsed and pred == gold[j]), "cached": False,
+            "input_tokens": 12, "output_tokens": 1 if parsed else 0, "cost_usd": 0.0, "latency_ms": 1,
+        }
+
+    def write_run(run_id, slot, model_id, model_rev, quant, cid_config_set, rows, notes):
+        d = runs_dir / run_id
+        d.mkdir(parents=True)
+        pred_path = d / "predictions.jsonl"
+        pred_path.write_text("".join(json.dumps(r) + "\n" for r in rows), encoding="utf-8", newline="\n")
+        parsed_n = sum(1 for r in rows if r["parsed"])
+        man = {
+            "schema_version": "1.0", "run_id": run_id, "status": "complete", "git_commit": "real-style",
+            "git_dirty": False, "started_utc": "2026-12-18T00:00:00Z", "finished_utc": "2026-12-18T00:10:00Z",
+            "command": f"synthetic {run_id}", "python": "3.12", "package_versions": {},
+            "dataset": {"repo": repo, "revision": rev, "split": "test", "seed": 944601, "n": n, "sha256": "synthetic"},
+            "models": [{"slot": slot, "model_id": model_id, "model_revision": model_rev,
+                        "tokenizer_revision": model_rev, "quantisation": quant, "adapter_version": "1.0"}],
+            "task_version": "fomc-task-1.0", "config_set": cid_config_set,
+            "decode": {"temperature": 0.0, "max_new_tokens": 8, "do_sample": False, "truncation": False, "stop": None},
+            "counts": {"planned": len(rows), "attempted": len(rows), "cache_hits": 0, "new_calls": len(rows),
+                       "parsed": parsed_n, "unparsed": len(rows) - parsed_n,
+                       "correct": sum(1 for r in rows if r["correct"]), "missing": 0},
+            "spend_usd": {"estimate": 0.0, "actual": 0.0, "ledger_total": 0.0, "cap_usd": 0.0},
+            "files": {
+                "predictions": "predictions.jsonl",
+                "predictions_sha256": hashlib.sha256(pred_path.read_bytes()).hexdigest(),
+            },
+            "notes": notes,
+        }
+        (d / "manifest.json").write_text(json.dumps(man, indent=2) + "\n", encoding="utf-8", newline="\n")
+
+    base_l1 = [gold[j] if j % 7 != 0 else (gold[j] + 1) % 3 for j in range(n)]
+    clean_a0 = [gold[j] if j % 11 != 0 else (gold[j] + 1) % 3 for j in range(n)]
+    rows = []
+    rid = "20261218T010000Z_parta_L1_all56"
+    for c_idx, cid in enumerate(config_order):
+        for j in range(n):
+            pred = base_l1[j]
+            if c_idx > 0 and (c_idx + j) % (9 + c_idx % 3) == 0:
+                pred = (gold[j] + 1) % 3
+            rows.append(row(rid, "L1", "synthetic/llm-real-style", "1" * 40, cid, j, pred))
+    cs_all = {"name": "all56", "path": "grids", "sha256": "0" * 64, "n_configs": 56, "n_unique_prompts": 56}
+    write_run(rid, "L1", "synthetic/llm-real-style", "1" * 40, "bf16", cs_all, rows, "synthetic")
+    rid_a = "20261218T010001Z_parta_A0_bare"
+    rows_a = [row(rid_a, "A0", "gtfintechlab/FOMC-RoBERTa", "2" * 40, "anchor-bare", j, clean_a0[j]) for j in range(n)]
+    cs_bare = {"name": "bare", "path": None, "sha256": None, "n_configs": 1, "n_unique_prompts": 1}
+    write_run(rid_a, "A0", "gtfintechlab/FOMC-RoBERTa", "2" * 40, "fp32", cs_bare, rows_a, "synthetic")
+    aligned = 440
+    partb_dir = base / "partb"
+    partb_dir.mkdir(parents=True)
+    headers = [
+        "example_id", "year", "status", "aligned", "reason", "similarity", "doc_id", "unit_id",
+        "unit_kind", "tau", "ambiguous_candidates", "cer", "edits_ins", "edits_del", "edits_sub",
+        "clean_norm_len", "ext_norm_len",
+    ]
+    with (partb_dir / "alignment.csv").open("w", encoding="utf-8", newline="") as fh:
+        w = csv.writer(fh, lineterminator="\n")
+        w.writerow(headers)
+        for j in range(n):
+            if j < aligned:
+                doc = f"mm-{j % 200 + 1:03d}"
+                w.writerow([
+                    ids[j], 2019, "aligned", "True", "", "0.970000", doc, f"{doc}-s-0001",
+                    "sentence", "0.90", 0, f"{(j % 5) / 100:.6f}", 0, 0, j % 5, 60, 60,
+                ])
+            else:
+                w.writerow([
+                    ids[j], 2019, "missing", "False", "below threshold", "0.850000",
+                    "", "", "", "0.90", 0, "", "", "", "", 60, "",
+                ])
+    audit = {"n": 50, "confirmed": 46, "precision": 0.92, "ci95": list(stats.wilson_ci(46, 50)),
+             "low_similarity_flagged": 20, "missing_checked": 10, "notes": "synthetic"}
+    (partb_dir / "audit.json").write_text(json.dumps(audit, indent=2) + "\n", encoding="utf-8", newline="\n")
+
+    def sweep_entry(tau_aligned: int, miss_right: int) -> dict:
+        return {
+            "n": n, "aligned": tau_aligned, "missing": n - tau_aligned,
+            "recovery": tau_aligned / n, "cer_mean": 0.02,
+            "classifiers": {
+                "L1": {"e_clean": 1.0, "e2e": 1.0, "delta_pp": 0.0, "delta_ci95": [0.0, 0.0],
+                       "missing": n - tau_aligned, "missing_clean_right": miss_right, "identity_ok": True},
+                "A0": {"e_clean": 1.0, "e2e": 1.0, "delta_pp": 0.0, "delta_ci95": [0.0, 0.0],
+                       "missing": n - tau_aligned, "missing_clean_right": miss_right, "identity_ok": True},
+            },
+        }
+
+    thresholds = {"0.80": sweep_entry(470, 10), "0.90": sweep_entry(aligned, 20), "0.95": sweep_entry(400, 30)}
+    (partb_dir / "thresholds.json").write_text(json.dumps(thresholds, indent=2) + "\n", encoding="utf-8", newline="\n")
+    (base / "gpu_hours.json").write_text(json.dumps({"total": 6.0}) + "\n", encoding="utf-8", newline="\n")
+    # Part B extracted-side runs (aligned examples only).
+    rid = "20261218T010002Z_partb_L1_base"
+    rows = []
+    for j in range(aligned):
+        pred = base_l1[j]
+        if j % 40 == 1:
+            pred = (gold[j] + 1) % 3
+        rows.append(row(rid, "L1", "synthetic/llm-real-style", "1" * 40, "cfg-cef9e7ea", j, pred))
+    write_run(rid, "L1", "synthetic/llm-real-style", "1" * 40, "bf16",
+              {"name": "base", "path": "grids", "sha256": "0" * 64, "n_configs": 1, "n_unique_prompts": aligned},
+              rows, "synthetic")
+    rid = "20261218T010003Z_partb_A0_base"
+    rows = []
+    for j in range(aligned):
+        pred = clean_a0[j]
+        if j % 50 == 2:
+            pred = (gold[j] + 1) % 3
+        rows.append(row(rid, "A0", "gtfintechlab/FOMC-RoBERTa", "2" * 40, "anchor-bare", j, pred))
+    write_run(rid, "A0", "gtfintechlab/FOMC-RoBERTa", "2" * 40, "fp32",
+              {"name": "bare", "path": None, "sha256": None, "n_configs": 1, "n_unique_prompts": aligned},
+              rows, "synthetic")
+    return runs_dir, partb_dir
+
+
+def test_full_496_build_matches_release_schema(tmp_path):
+    runs_dir, partb_dir = _write_real_style_runs(tmp_path)
+    inputs = rb.load_run_inputs(runs_dir, partb_dir)
+    out = tmp_path / "report"
+    doc = rb.build_report(inputs, out, git_commit="real-style", generated_utc="2026-12-18T06:00:00Z")
+    assert rb.validate_metrics_structure(doc) == []
+    sys.path.insert(0, str(ROOT / "scripts"))
+    try:
+        import verify_release as vr
+    finally:
+        sys.path.pop(0)
+    assert vr.validate_metrics(doc) == []
+    assert doc["dataset"]["n"] == 496
+    assert doc["dataset"]["label_counts"] == {"dovish": 166, "hawkish": 165, "neutral": 165}
+    l1 = doc["part_a"]["models"]["L1"]
+    assert l1["n"] == 496 and l1["n_configs"] == 56
+    assert l1["accuracy_spread_pp"] > 0.0
+    assert doc["part_a"]["models"]["A0"]["accuracy_spread_pp"] == 0.0
+    assert doc["part_b"]["n"] == 496 and doc["part_b"]["recovery"] == pytest.approx(440 / 496)
+    for info in doc["part_b"]["classifiers"].values():
+        assert info["identity_ok"] is True and info["missing"] == 56
+    assert doc["cost"]["planned_calls"] == 85808 and doc["cost"]["api_cap_usd"] == 0.0
+    assert doc["cost"]["gpu_hours"] == 6.0
+    assert doc["cost"]["realized_calls"] == 56 * 496 + 496 + 2 * 440
+    assert doc["provenance"]["all_dirty_false"] is True and len(doc["provenance"]["manifests"]) == 4
+    assert doc["headline"].startswith("Across 56 cosmetic prompt-format configurations on 496 FOMC sentences")
+    assert "while FOMC-RoBERTa spans **0.0**" in doc["headline"]
+    assert (out / "metrics.json").is_file() and (out / "REPORT.md").is_file()
+    out2 = tmp_path / "report2"
+    rb.build_report(inputs, out2, git_commit="real-style", generated_utc="2027-01-01T00:00:00Z")
+    for path in sorted(out.rglob("*")):
+        if path.is_file() and path.name != "metrics.json":
+            rel = path.relative_to(out)
+            assert (out2 / rel).read_bytes() == path.read_bytes(), rel
+    ma = json.loads((out / "metrics.json").read_text(encoding="utf-8"))
+    mb = json.loads((out2 / "metrics.json").read_text(encoding="utf-8"))
+    ma.pop("generated_utc")
+    mb.pop("generated_utc")
+    assert ma == mb

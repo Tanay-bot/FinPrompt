@@ -1,0 +1,13 @@
+example_id,year,status,aligned,reason,similarity,doc_id,unit_id,unit_kind,tau,ambiguous_candidates,cer,edits_ins,edits_del,edits_sub,clean_norm_len,ext_norm_len
+fomc-944601-test-0000,2019,aligned,True,,0.990000,mm-001,mm-001-s-0001,sentence,0.90,0,0.000000,0,0,0,50,50
+fomc-944601-test-0001,2019,aligned,True,,0.980000,mm-002,mm-002-s-0001,sentence,0.90,0,0.000000,0,0,0,50,50
+fomc-944601-test-0002,2019,aligned,True,,0.960000,mm-003,mm-003-s-0001,sentence,0.90,1,0.020000,0,0,1,50,50
+fomc-944601-test-0003,2019,aligned,True,,0.940000,mm-004,mm-004-s-0001,sentence,0.90,0,0.040000,0,0,2,50,50
+fomc-944601-test-0004,2019,aligned,True,,0.920000,mm-005,mm-005-s-0001,sentence,0.90,0,0.060000,0,0,3,50,50
+fomc-944601-test-0005,2019,aligned,True,,0.970000,mm-006,mm-006-s-0001,sentence,0.90,0,0.000000,0,0,0,50,50
+fomc-944601-test-0006,2019,aligned,True,,0.930000,mm-007,mm-007-s-0001,sentence,0.90,0,0.020000,0,0,1,50,50
+fomc-944601-test-0007,2019,aligned,True,,0.950000,mm-008,mm-008-s-0001,sentence,0.90,0,0.040000,0,0,2,50,50
+fomc-944601-test-0008,2019,aligned,True,,0.910000,mm-009,mm-009-s-0001,sentence,0.90,0,0.080000,0,0,4,50,50
+fomc-944601-test-0009,2019,missing,False,below threshold,0.840000,,,,0.90,0,,,,,50,
+fomc-944601-test-0010,2019,missing,False,no candidate,0.000000,,,,0.90,0,,,,,50,
+fomc-944601-test-0011,2019,missing,False,parse failure,0.000000,,,,0.90,0,,,,,50,
