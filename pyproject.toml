@@ -1,0 +1,70 @@
+[build-system]
+requires = ["setuptools>=77"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "finprompt"
+version = "0.1.0"
+description = "Prompt-format robustness and extraction-error attribution for FOMC stance classification"
+requires-python = ">=3.11"
+license = "MIT"
+authors = [{ name = "finprompt contributors" }]
+dependencies = [
+    "PyYAML==6.0.5",
+    "numpy==2.4.6",
+]
+
+[project.optional-dependencies]
+core = [
+    "huggingface_hub==2.8.0",
+    "PyYAML==6.0.5",
+    "numpy==2.4.6",
+    "pandas==3.1.2",
+    "tqdm==4.70.2",
+]
+local = [
+    "torch==2.16.0",
+    "transformers==5.27.1",
+    "vllm==0.35.0",
+    "accelerate==1.16.0",
+]
+hf = [
+    "torch==2.16.0",
+    "transformers==5.27.1",
+]
+api = [
+    "openai==3.72.0",
+    "anthropic==2.22.0",
+]
+parse = [
+    "beautifulsoup4==4.15.0",
+    "lxml==6.2.1",
+    "pypdf==7.4.1",
+    "rapidfuzz==4.0.0",
+]
+report = [
+    "matplotlib==3.11.2",
+]
+dev = [
+    "pytest==9.2.0",
+    "ruff==0.17.8",
+]
+
+[tool.setuptools.packages.find]
+include = ["tasks*", "perturb*", "runners*", "attribute*", "report*"]
+exclude = ["tests*", "scripts*", "data*", "cache*", "runs*"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+markers = [
+    "gpu: test needs a GPU (excluded from CI)",
+    "network: test needs network access (excluded from CI)",
+]
+
+[tool.ruff]
+target-version = "py311"
+line-length = 120
+extend-exclude = ["data", "cache", "runs", ".venv", "venv", ".pytest_cache", ".ruff_cache", "*.egg-info"]
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I"]
