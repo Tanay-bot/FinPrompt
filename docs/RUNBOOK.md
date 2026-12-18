@@ -38,12 +38,13 @@ os.makedirs("/kaggle/tmp/hf", exist_ok=True)
 
 Run every bash block below as a `%%bash` cell in this notebook. `%%bash` cells inherit these environment variables from the notebook kernel. If you use the separate Kaggle terminal instead, export `HF_TOKEN` and `HF_HOME=/kaggle/tmp/hf` there yourself.
 
-Clone the repo (first time only) and install the pinned dependencies:
+Clone the repo (first time only), update it, and install the pinned dependencies:
 
 ```bash
 cd /kaggle/working
 test -d FinPrompt || git clone https://github.com/Tanay-bot/FinPrompt.git FinPrompt
 cd /kaggle/working/FinPrompt
+git pull --ff-only
 python -m pip install -q --no-cache-dir -e ".[local,parse]"
 ```
 

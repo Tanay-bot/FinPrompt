@@ -235,7 +235,7 @@ README first line is generated from `metrics.json["headline"]` and verified agai
 
 ## 8. Dependencies and Python
 
-Python 3.12 (workspace), `requires-python = ">=3.11"`. Extras: `core` (huggingface_hub, PyYAML, numpy, pandas, tqdm); `local` (torch, transformers, vllm, accelerate); `hf` (torch, transformers); `api` (openai, anthropic); `parse` (beautifulsoup4, lxml, pypdf, rapidfuzz); `report` (matplotlib); `dev` (pytest, ruff). Stdlib covers SQLite, hashing, CSV/JSON; alignment similarity uses pinned `rapidfuzz`. CI installs `.[dev,parse,report]` only. Versions are pinned in `pyproject.toml` at W1/W2 and recorded in every manifest.
+Python 3.12 (workspace), `requires-python = ">=3.11"`. Extras: `core` (huggingface_hub, PyYAML, numpy, pandas, tqdm); `local` (torch, transformers, vllm, accelerate); `hf` (torch, transformers); `api` (openai, anthropic); `parse` (beautifulsoup4, lxml, pypdf, rapidfuzz); `report` (matplotlib); `dev` (pytest, ruff). Stdlib covers SQLite, hashing, CSV/JSON; alignment similarity uses pinned `rapidfuzz`. CI installs `.[dev,parse,report]` only. Versions are pinned in `pyproject.toml` at W1/W2 and recorded in every manifest. The `torch` and `transformers` pins follow the exact requirements of `vllm==0.35.0` (`torch==2.14.0`, `transformers==5.25.1`); `numpy==2.3.5` keeps `.[local,parse]` resolvable on Python 3.11–3.13 (`mistral-common`, pulled in by vLLM, needs `numpy<2.4` on Python ≤3.12). Bump `vllm` first, then `torch` and `transformers`.
 
 ## 9. Naming and versioning
 

@@ -11,26 +11,27 @@ license = "MIT"
 authors = [{ name = "finprompt contributors" }]
 dependencies = [
     "PyYAML==6.0.5",
-    "numpy==2.4.6",
+    "numpy==2.3.5",
 ]
 
 [project.optional-dependencies]
 core = [
     "huggingface_hub==2.8.0",
     "PyYAML==6.0.5",
-    "numpy==2.4.6",
+    "numpy==2.3.5",
     "pandas==3.1.2",
     "tqdm==4.70.2",
 ]
+# torch and transformers match the exact requirements of vllm==0.35.0; bump vllm first.
 local = [
-    "torch==2.16.0",
-    "transformers==5.27.1",
+    "torch==2.14.0",
+    "transformers==5.25.1",
     "vllm==0.35.0",
     "accelerate==1.16.0",
 ]
 hf = [
-    "torch==2.16.0",
-    "transformers==5.27.1",
+    "torch==2.14.0",
+    "transformers==5.25.1",
 ]
 api = [
     "openai==3.72.0",
