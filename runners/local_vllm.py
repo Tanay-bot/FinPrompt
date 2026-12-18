@@ -4,6 +4,7 @@ Heavy libraries (vllm, torch, transformers) are imported only inside methods.
 """
 from __future__ import annotations
 
+import gc
 import time
 from typing import Any, Callable
 
@@ -178,6 +179,8 @@ class LocalVllmAdapter:
         self._llm = None
         self._model = None
         self._tokenizer = None
+        # Collect reference cycles so vLLM finalizers free GPU memory before the next slot.
+        gc.collect()
         if self._torch is not None:
             try:
                 if self._torch.cuda.is_available():
