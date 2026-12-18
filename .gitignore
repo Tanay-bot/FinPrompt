@@ -5,6 +5,9 @@
 data/
 cache/
 runs/
+# Synthetic report-builder fixtures under tests/fixtures stay tracked.
+!tests/fixtures/report_inputs/runs/
+!tests/fixtures/report_inputs/runs/**
 *.sqlite
 *.sqlite-wal
 *.sqlite-shm

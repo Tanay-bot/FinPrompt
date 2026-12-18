@@ -1,0 +1,68 @@
+{
+  "schema_version": "1.0",
+  "run_id": "20261218T000002Z_partb_L1_base",
+  "status": "complete",
+  "git_commit": "fixtures",
+  "git_dirty": false,
+  "started_utc": "2026-12-18T00:00:10Z",
+  "finished_utc": "2026-12-18T00:00:15Z",
+  "command": "synthetic fixture 20261218T000002Z_partb_L1_base",
+  "python": "3.12",
+  "package_versions": {
+    "finprompt": "0.1.0"
+  },
+  "dataset": {
+    "repo": "gtfintechlab/fomc_communication",
+    "revision": "6b0283f55f0005a6d38d49f271d795c21fccc1a3",
+    "split": "test",
+    "seed": 944601,
+    "n": 12,
+    "sha256": "synthetic-fixture"
+  },
+  "models": [
+    {
+      "slot": "L1",
+      "model_id": "synthetic/llm-fixture",
+      "model_revision": "1111111111111111111111111111111111111111",
+      "tokenizer_revision": "1111111111111111111111111111111111111111",
+      "quantisation": "bf16",
+      "adapter_version": "1.0"
+    }
+  ],
+  "task_version": "fomc-task-1.0",
+  "config_set": {
+    "name": "base",
+    "path": "configs/grid_ofat.json",
+    "sha256": "71290bcb38aa719f202e1a4fee887e26c2c502580ff2a45c05bdb02e9acf3729",
+    "n_configs": 1,
+    "n_unique_prompts": 9
+  },
+  "decode": {
+    "temperature": 0.0,
+    "max_new_tokens": 8,
+    "do_sample": false,
+    "truncation": false,
+    "stop": null
+  },
+  "spend_usd": {
+    "estimate": 0.0,
+    "actual": 0.0,
+    "ledger_total": 0.0,
+    "cap_usd": 0.0
+  },
+  "notes": "synthetic fixture Part B extracted L1 (not real results)",
+  "files": {
+    "predictions": "predictions.jsonl",
+    "predictions_sha256": "19464ca82fbd52cac07b33fb12cca51d1e4a5ca5d2bd01f20c16b3181b45620e"
+  },
+  "counts": {
+    "planned": 9,
+    "attempted": 9,
+    "cache_hits": 0,
+    "new_calls": 9,
+    "parsed": 9,
+    "unparsed": 0,
+    "correct": 8,
+    "missing": 0
+  }
+}

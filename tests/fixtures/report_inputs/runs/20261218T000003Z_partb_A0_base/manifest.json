@@ -1,0 +1,68 @@
+{
+  "schema_version": "1.0",
+  "run_id": "20261218T000003Z_partb_A0_base",
+  "status": "complete",
+  "git_commit": "fixtures",
+  "git_dirty": false,
+  "started_utc": "2026-12-18T00:00:16Z",
+  "finished_utc": "2026-12-18T00:00:20Z",
+  "command": "synthetic fixture 20261218T000003Z_partb_A0_base",
+  "python": "3.12",
+  "package_versions": {
+    "finprompt": "0.1.0"
+  },
+  "dataset": {
+    "repo": "gtfintechlab/fomc_communication",
+    "revision": "6b0283f55f0005a6d38d49f271d795c21fccc1a3",
+    "split": "test",
+    "seed": 944601,
+    "n": 12,
+    "sha256": "synthetic-fixture"
+  },
+  "models": [
+    {
+      "slot": "A0",
+      "model_id": "synthetic/anchor-fixture",
+      "model_revision": "2222222222222222222222222222222222222222",
+      "tokenizer_revision": "2222222222222222222222222222222222222222",
+      "quantisation": "fp32",
+      "adapter_version": "1.0"
+    }
+  ],
+  "task_version": "fomc-task-1.0",
+  "config_set": {
+    "name": "bare",
+    "path": null,
+    "sha256": null,
+    "n_configs": 1,
+    "n_unique_prompts": 9
+  },
+  "decode": {
+    "temperature": 0.0,
+    "max_new_tokens": 8,
+    "do_sample": false,
+    "truncation": false,
+    "stop": null
+  },
+  "spend_usd": {
+    "estimate": 0.0,
+    "actual": 0.0,
+    "ledger_total": 0.0,
+    "cap_usd": 0.0
+  },
+  "notes": "synthetic fixture Part B extracted A0 (not real results)",
+  "files": {
+    "predictions": "predictions.jsonl",
+    "predictions_sha256": "2f06191721f026c920f922708d99bb00a9b12c01c72b18df53ea2b156d585d4c"
+  },
+  "counts": {
+    "planned": 9,
+    "attempted": 9,
+    "cache_hits": 0,
+    "new_calls": 9,
+    "parsed": 9,
+    "unparsed": 0,
+    "correct": 8,
+    "missing": 0
+  }
+}
