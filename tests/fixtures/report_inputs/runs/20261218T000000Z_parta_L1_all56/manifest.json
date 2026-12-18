@@ -31,7 +31,7 @@
   ],
   "task_version": "fomc-task-1.0",
   "config_set": {
-    "name": "all56",
+    "name": "L1_all56",
     "path": "configs/grid_ofat.json+configs/grid_random40.json",
     "sha256": "5a186379e9de9c82c533b859fcba36f107e43eeb90197f923b4c524363f41291",
     "n_configs": 56,

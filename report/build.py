@@ -453,6 +453,18 @@ def load_thresholds_json(path: Path) -> dict[str, Any]:
             raise ValueError(f"{path}: bad threshold key {key!r}") from exc
         if not isinstance(value, dict):
             raise ValueError(f"{path}: threshold {label} must be an object")
+        for key in ("n", "aligned", "missing", "recovery", "cer_mean", "classifiers"):
+            if key not in value:
+                raise ValueError(f"{path}: threshold {label} missing {key!r}")
+        clfs = value["classifiers"]
+        if not isinstance(clfs, dict) or not clfs:
+            raise ValueError(f"{path}: threshold {label} needs a non-empty 'classifiers' object")
+        for slot, c in clfs.items():
+            if not isinstance(c, dict):
+                raise ValueError(f"{path}: threshold {label} classifier {slot!r} must be an object")
+            for key in ("e_clean", "e2e", "delta_pp", "delta_ci95", "missing", "missing_clean_right", "identity_ok"):
+                if key not in c:
+                    raise ValueError(f"{path}: threshold {label} classifier {slot!r} missing {key!r}")
         out[label] = value
     for label in ("0.80", "0.90", "0.95"):
         if label not in out:
@@ -523,7 +535,7 @@ def _run_predictions(rows: list[dict[str, Any]], slot: str, example_ids: list[st
     """Group one run's rows into ``{config_id: [prediction per example_id]}``."""
     index = {eid: i for i, eid in enumerate(example_ids)}
     seen: dict[str, list[int | None]] = {}
-    counts: dict[str, int] = {}
+    filled: dict[str, set[int]] = {}
     for row in rows:
         if str(row.get("slot")) != slot:
             raise ValueError(f"prediction row slot {row.get('slot')!r} != run slot {slot!r}")
@@ -533,16 +545,16 @@ def _run_predictions(rows: list[dict[str, Any]], slot: str, example_ids: list[st
             raise ValueError(f"unknown example_id {eid!r} in run rows for slot {slot}")
         if cid not in seen:
             seen[cid] = [None] * len(example_ids)
-            counts[cid] = 0
+            filled[cid] = set()
         pos = index[eid]
-        if counts[cid] != pos and seen[cid][pos] is not None:
+        if pos in filled[cid]:
             raise ValueError(f"duplicate prediction for example {eid!r} in config {cid!r}")
         seen[cid][pos] = _pred_value(row)
-        counts[cid] += 1
-    for cid, count in counts.items():
-        if count != len(example_ids):
+        filled[cid].add(pos)
+    for cid, positions in filled.items():
+        if len(positions) != len(example_ids):
             raise ValueError(
-                f"config {cid!r} (slot {slot}) has {count} rows for {len(example_ids)} examples"
+                f"config {cid!r} (slot {slot}) has {len(positions)} rows for {len(example_ids)} examples"
             )
     return seen
 

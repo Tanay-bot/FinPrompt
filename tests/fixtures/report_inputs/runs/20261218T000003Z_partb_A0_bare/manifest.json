@@ -1,12 +1,12 @@
 {
   "schema_version": "1.0",
-  "run_id": "20261218T000003Z_partb_A0_base",
+  "run_id": "20261218T000003Z_partb_A0_bare",
   "status": "complete",
   "git_commit": "fixtures",
   "git_dirty": false,
   "started_utc": "2026-12-18T00:00:16Z",
   "finished_utc": "2026-12-18T00:00:20Z",
-  "command": "synthetic fixture 20261218T000003Z_partb_A0_base",
+  "command": "synthetic fixture 20261218T000003Z_partb_A0_bare",
   "python": "3.12",
   "package_versions": {
     "finprompt": "0.1.0"
@@ -31,7 +31,7 @@
   ],
   "task_version": "fomc-task-1.0",
   "config_set": {
-    "name": "bare",
+    "name": "A0_bare",
     "path": null,
     "sha256": null,
     "n_configs": 1,

@@ -31,9 +31,9 @@
   ],
   "task_version": "fomc-task-1.0",
   "config_set": {
-    "name": "base",
-    "path": "configs/grid_ofat.json",
-    "sha256": "71290bcb38aa719f202e1a4fee887e26c2c502580ff2a45c05bdb02e9acf3729",
+    "name": "partb_base",
+    "path": "configs/base.yaml",
+    "sha256": "9636650ee5a0e8518d03986bcc9e3e4c0b6f135f409014d770220af259c6c971",
     "n_configs": 1,
     "n_unique_prompts": 9
   },

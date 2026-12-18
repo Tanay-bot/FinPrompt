@@ -5,7 +5,7 @@ Examples (from the repo root; real outputs stay under gitignored runs/):
     python scripts/run_part_b.py align
     python scripts/run_part_b.py align --parsed-dir cache/parsed --out-dir runs/partb
     python scripts/run_part_b.py audit-score --worksheet runs/audit/audit_worksheet.csv \\
-        --alignment runs/partb/alignment.csv --out runs/audit/audit_summary.json
+        --alignment runs/partb/alignment.csv --out runs/partb/audit.json
     python scripts/run_part_b.py evaluate --alignment runs/partb/alignment.csv --slots L1,L2,L3,A0
 
 Zero-budget release: only local slots (L1, L2, L3) and the anchor (A0) are run;
@@ -349,6 +349,113 @@ def cmd_audit_score(args: argparse.Namespace) -> int:
     return 0
 
 
+def _compressed_decomp(decomp: Any) -> dict[str, Any]:
+    return {
+        "e_clean": float(decomp.e_clean),
+        "e2e": float(decomp.e2e),
+        "delta_pp": float(decomp.delta_pp),
+        "delta_ci95": [float(x) for x in decomp.delta_ci95],
+        "missing": int(decomp.missing),
+        "missing_clean_right": int(decomp.missing_clean_right),
+        "identity_ok": bool(decomp.identity_ok),
+    }
+
+
+def _union_aligned_rows(sweep_rows: dict[float, list[Any]]) -> list[dict[str, Any]]:
+    chosen: dict[str, str] = {}
+    for rows_t in sweep_rows.values():
+        for row in rows_t:
+            if not row.aligned:
+                continue
+            eid = str(row.example_id)
+            prev = chosen.get(eid)
+            if prev is not None and prev != row.unit_id:
+                raise ValueError(f"threshold sweep picked different units for {eid!r}")
+            chosen[eid] = str(row.unit_id)
+    return [
+        {"example_id": eid, "status": "aligned", "aligned": True, "unit_id": unit_id}
+        for eid, unit_id in chosen.items()
+    ]
+
+
+def _check_primary_alignment(rows: list[Any], recomputed: list[Any], tau: float) -> None:
+    if len(rows) != len(recomputed):
+        raise ValueError(
+            f"alignment CSV has {len(rows)} rows but the parsed corpus gives {len(recomputed)} at tau={tau:.2f}"
+        )
+    by_id = {str(r.example_id): r for r in rows}
+    if len(by_id) != len(rows):
+        raise ValueError("alignment CSV has duplicate example_id values")
+    for new in recomputed:
+        old = by_id.get(str(new.example_id))
+        if old is None:
+            raise ValueError(f"alignment CSV is missing example {new.example_id!r}")
+        same = bool(old.aligned) == bool(new.aligned)
+        if same and new.aligned:
+            same = (
+                old.doc_id == new.doc_id
+                and old.unit_id == new.unit_id
+                and abs(float(old.similarity) - float(new.similarity)) <= 1e-5
+            )
+        if not same:
+            raise ValueError(
+                f"alignment CSV disagrees with the parsed corpus at tau={tau:.2f} for {new.example_id!r}; "
+                "rerun scripts/run_part_b.py align"
+            )
+
+
+def _eval_document(
+    args: argparse.Namespace,
+    *,
+    tau: float,
+    n: int,
+    primary_rows: list[Any],
+    results: dict[str, dict[str, Any]],
+) -> dict[str, Any]:
+    summary_rows = summarize_alignment(primary_rows, tau=tau)
+    classifiers_out: dict[str, Any] = {}
+    for slot, info in results.items():
+        decomp_obj = info["decomposition"]
+        dd = decomp_obj.to_dict()
+        dd["flips"] = {
+            "clean_right_to_extracted_wrong": decomp_obj.flips_right_to_wrong,
+            "clean_wrong_to_extracted_right": decomp_obj.flips_wrong_to_right,
+        }
+        dd.update(
+            {
+                "slot": slot,
+                "model_id": info["model_id"],
+                "model_revision": info["model_revision"],
+                "run_id": info["run_id"],
+                "manifest": info["manifest"],
+                "predictions": info["predictions"],
+                "clean_predictions": info["clean_predictions"],
+                "counts": info["counts"],
+                "spend_usd": info["spend_usd"],
+            }
+        )
+        classifiers_out[slot] = dd
+    return {
+        "schema_version": "1.0",
+        "generated_utc": utc_now(),
+        "alignment": {
+            "path": str(args.alignment),
+            "sha256": _sha256_file(args.alignment),
+            "n": int(summary_rows["n"]),
+            "tau": tau,
+            "recovery": float(summary_rows["recovery"]),
+            "recovery_ci95": summary_rows["recovery_ci95"],
+            "cer": summary_rows["cer"],
+        },
+        "n": int(n),
+        "tau": tau,
+        "recovery": float(summary_rows["recovery"]),
+        "recovery_ci95": summary_rows["recovery_ci95"],
+        "cer": summary_rows["cer"],
+        "classifiers": classifiers_out,
+    }
+
+
 def cmd_evaluate(args: argparse.Namespace) -> int:
     import yaml
 
@@ -397,19 +504,45 @@ def cmd_evaluate(args: argparse.Namespace) -> int:
             return 2
         entries[slot] = entry
 
-    rows, texts_csv = read_alignment_csv(args.alignment, with_text=True)
+    rows, _texts_csv = read_alignment_csv(args.alignment, with_text=True)
     if not rows:
         print("error: alignment CSV has no rows", file=sys.stderr)
         return 2
-    n = len(rows)
     tau = float(rows[0].tau)
     task = _make_task(args.data_dir)
     examples = list(task.load_split("test", revision))
     if not examples:
         print("error: no test examples loaded", file=sys.stderr)
         return 2
+    if len(rows) != len(examples):
+        print(
+            f"error: alignment CSV has {len(rows)} rows but the test split has {len(examples)} examples",
+            file=sys.stderr,
+        )
+        return 2
+    n = len(examples)
+
+    parser_cfg = load_parser_config(args.parser_config)
+    pool = str(parser_cfg.get("candidate_pool") or "all")
+    if pool not in {"same-year", "all"}:
+        raise ValueError(f"candidate_pool must be 'same-year' or 'all'; got {pool!r}")
+    ignore_year = pool == "all"
+    sweep_taus = sorted({float(t) for t in (parser_cfg.get("tau_sweep") or [tau])} | {tau})
+
     master_dir = Path(args.master_dir) if args.master_dir else None
-    extracted_examples = _extracted_examples_for(examples, rows, texts_csv, Path(args.parsed_dir), master_dir)
+    units, failures = load_parsed_units(args.parsed_dir, master_dir=master_dir)
+    if not units:
+        print(
+            f"error: parsed corpus in {args.parsed_dir} has no units; run scripts/build_corpus.py first",
+            file=sys.stderr,
+        )
+        return 2
+    sweep_rows = threshold_sweep(examples, units, sweep_taus, failures=failures, ignore_year=ignore_year)
+    _check_primary_alignment(rows, sweep_rows[tau], tau)
+    units_by_id = {u.unit_id: u for u in units}
+    extracted_examples = build_extracted_examples(
+        examples, _union_aligned_rows(sweep_rows), units_by_id=units_by_id
+    )
     if not extracted_examples:
         print("error: no aligned examples to evaluate", file=sys.stderr)
         return 2
@@ -425,7 +558,8 @@ def cmd_evaluate(args: argparse.Namespace) -> int:
     used_argv = list(sys.argv[1:]) if not hasattr(args, "argv") else list(args.argv)
     command = "python scripts/run_part_b.py " + " ".join(used_argv)
 
-    results: dict[str, dict[str, Any]] = {}
+    # Preflight: resolve every clean prediction source before any extracted-side inference.
+    prepared: dict[str, dict[str, Any]] = {}
     for slot in slots:
         entry = entries[slot]
         role = entry.get("role")
@@ -453,6 +587,73 @@ def cmd_evaluate(args: argparse.Namespace) -> int:
                 "n_configs": 1,
             }
             render_fn = _make_render_fn(configs, task, configs_dir)
+
+        clean_path = clean_overrides.get(slot)
+        if clean_path is None:
+            clean_path = find_clean_predictions(clean_runs_dir, slot, base_config_id, is_anchor=is_anchor)
+        if clean_path is None:
+            print(
+                f"error: no complete clean Part A predictions found for slot {slot!r} under {clean_runs_dir}; "
+                "run Part A first or pass --clean-predictions SLOT=PATH",
+                file=sys.stderr,
+            )
+            return 1
+        clean_config = "anchor-bare" if is_anchor else base_config_id
+        clean_map = predictions_to_map(clean_path, slot=slot, config_id=clean_config, with_gold=True)
+        missing_clean = [r.example_id for r in rows if r.example_id not in clean_map]
+        if missing_clean:
+            print(
+                f"error: clean predictions at {clean_path} lack {len(missing_clean)} alignment examples "
+                f"(first: {missing_clean[0]})",
+                file=sys.stderr,
+            )
+            return 1
+        prepared[slot] = {
+            "entry": entry,
+            "is_anchor": is_anchor,
+            "configs": configs,
+            "grid_label": grid_label,
+            "cfg_set": cfg_set,
+            "render_fn": render_fn,
+            "clean_path": clean_path,
+            "clean_map": clean_map,
+        }
+
+    threshold_meta: dict[float, dict[str, Any]] = {}
+    for t in sweep_taus:
+        s_t = summarize_alignment(sweep_rows[t], tau=t)
+        threshold_meta[t] = {
+            "n": int(s_t["n"]),
+            "aligned": int(s_t["aligned"]),
+            "missing": int(s_t["missing"]),
+            "recovery": float(s_t["recovery"]),
+            "cer_mean": s_t["cer"]["mean"],
+        }
+    threshold_slots: dict[float, dict[str, Any]] = {t: {} for t in sweep_taus}
+    eval_path = Path(args.eval_out) if args.eval_out else runs_dir / "partb_eval.json"
+    thresholds_path = (
+        Path(args.thresholds_out)
+        if args.thresholds_out
+        else Path(args.alignment).parent / "thresholds.json"
+    )
+
+    def _thresholds_payload() -> dict[str, Any]:
+        return {
+            f"{t:.2f}": {**threshold_meta[t], "classifiers": dict(threshold_slots[t])}
+            for t in sweep_taus
+        }
+
+    results: dict[str, dict[str, Any]] = {}
+    for slot in slots:
+        prep = prepared[slot]
+        entry = prep["entry"]
+        is_anchor = prep["is_anchor"]
+        configs = prep["configs"]
+        grid_label = prep["grid_label"]
+        cfg_set = prep["cfg_set"]
+        render_fn = prep["render_fn"]
+        clean_path = prep["clean_path"]
+        clean_map = prep["clean_map"]
 
         run_id = args.run_id or f"{stamp}_partb_{slot}_{grid_label}"
         cache = ResponseCache(cache_path)
@@ -487,7 +688,10 @@ def cmd_evaluate(args: argparse.Namespace) -> int:
                 dataset_seed=int((base.get("dataset") or {}).get("primary_seed", 944601)),
                 dataset_sha256=_sha256_file(Path(args.data_dir) / "test.csv"),
                 config_set=cfg_set,
-                notes=f"Part B extracted side; alignment={args.alignment}; tau={tau}",
+                notes=(
+                    f"Part B extracted side; alignment={args.alignment}; tau={tau}; "
+                    f"sweep={sweep_taus}; pool={pool}"
+                ),
             )
         except DirtyWorktreeError as exc:
             print(f"error: {exc}", file=sys.stderr)
@@ -505,34 +709,11 @@ def cmd_evaluate(args: argparse.Namespace) -> int:
                         pass
 
         extracted_map = predictions_to_map(result.predictions_path, slot=slot, with_gold=True)
-
-        clean_path = clean_overrides.get(slot)
-        if clean_path is None:
-            clean_path = find_clean_predictions(
-                clean_runs_dir, slot, base_config_id, is_anchor=is_anchor
-            )
-        if clean_path is None:
-            print(
-                f"error: no complete clean Part A predictions found for slot {slot!r} under {clean_runs_dir}; "
-                "run Part A first or pass --clean-predictions "
-                f"{slot}=PATH",
-                file=sys.stderr,
-            )
-            return 1
-        clean_config = "anchor-bare" if is_anchor else base_config_id
-        clean_map = predictions_to_map(
-            clean_path, slot=slot, config_id=clean_config, with_gold=True
-        )
-        missing_clean = [r.example_id for r in rows if r.example_id not in clean_map]
-        if missing_clean:
-            print(
-                f"error: clean predictions at {clean_path} lack {len(missing_clean)} alignment examples "
-                f"(first: {missing_clean[0]})",
-                file=sys.stderr,
-            )
-            return 1
-
-        decomp = evaluate_pair(clean_map, extracted_map, rows, n)
+        decomps: dict[float, Any] = {}
+        for t in sweep_taus:
+            decomps[t] = evaluate_pair(clean_map, extracted_map, sweep_rows[t], n)
+            threshold_slots[t][slot] = _compressed_decomp(decomps[t])
+        decomp = decomps[tau]
         results[slot] = {
             "decomposition": decomp,
             "model_id": entry.get("model_id"),
@@ -551,53 +732,16 @@ def cmd_evaluate(args: argparse.Namespace) -> int:
         if result.counts.get("missing", 1) != 0:
             print(f"error: extracted run for slot {slot!r} is incomplete", file=sys.stderr)
             return 1
+        # Write incrementally so completed slots survive a later-slot failure.
+        _write_json(thresholds_path, _thresholds_payload())
+        _write_json(eval_path, _eval_document(args, tau=tau, n=n, primary_rows=sweep_rows[tau], results=results))
 
-    summary_rows = summarize_alignment(rows, tau=tau)
-    classifiers_out: dict[str, Any] = {}
-    for slot, info in results.items():
-        decomp_obj = info["decomposition"]
-        dd = decomp_obj.to_dict()
-        dd["flips"] = {
-            "clean_right_to_extracted_wrong": decomp_obj.flips_right_to_wrong,
-            "clean_wrong_to_extracted_right": decomp_obj.flips_wrong_to_right,
-        }
-        dd.update(
-            {
-                "slot": slot,
-                "model_id": info["model_id"],
-                "model_revision": info["model_revision"],
-                "run_id": info["run_id"],
-                "manifest": info["manifest"],
-                "predictions": info["predictions"],
-                "clean_predictions": info["clean_predictions"],
-                "counts": info["counts"],
-                "spend_usd": info["spend_usd"],
-            }
-        )
-        classifiers_out[slot] = dd
-
-    eval_doc = {
-        "schema_version": "1.0",
-        "generated_utc": utc_now(),
-        "alignment": {
-            "path": str(args.alignment),
-            "sha256": _sha256_file(args.alignment),
-            "n": int(summary_rows["n"]),
-            "tau": tau,
-            "recovery": float(summary_rows["recovery"]),
-            "recovery_ci95": summary_rows["recovery_ci95"],
-            "cer": summary_rows["cer"],
-        },
-        "n": int(summary_rows["n"]),
-        "tau": tau,
-        "recovery": float(summary_rows["recovery"]),
-        "recovery_ci95": summary_rows["recovery_ci95"],
-        "cer": summary_rows["cer"],
-        "classifiers": classifiers_out,
-    }
-    eval_path = Path(args.eval_out) if args.eval_out else runs_dir / "partb_eval.json"
-    written = _write_json(eval_path, eval_doc)
+    written = _write_json(
+        eval_path, _eval_document(args, tau=tau, n=n, primary_rows=sweep_rows[tau], results=results)
+    )
+    _write_json(thresholds_path, _thresholds_payload())
     print(f"partb evaluation: {written}")
+    print(f"thresholds: {thresholds_path}")
     return 0
 
 
@@ -636,10 +780,18 @@ def build_parser() -> argparse.ArgumentParser:
     score = sub.add_parser("audit-score", help="score a filled manual audit worksheet")
     score.add_argument("--worksheet", default="runs/audit/audit_worksheet.csv")
     score.add_argument("--alignment", default=None, help="optional alignment CSV to join pairs")
-    score.add_argument("--out", default=None)
+    score.add_argument(
+        "--out", default="runs/partb/audit.json", help="audit JSON output (default: runs/partb/audit.json)"
+    )
 
     evaluate = sub.add_parser("evaluate", help="run extracted-side inference and paired evaluation")
     evaluate.add_argument("--alignment", default="runs/partb/alignment.csv")
+    evaluate.add_argument(
+        "--parser-config", default="configs/parser.yaml", help="parser config (candidate pool, tau sweep)"
+    )
+    evaluate.add_argument(
+        "--thresholds-out", default=None, help="thresholds JSON (default: <alignment dir>/thresholds.json)"
+    )
     evaluate.add_argument("--data-dir", default="data/fomc_communication")
     evaluate.add_argument("--parsed-dir", default="cache/parsed")
     evaluate.add_argument("--master-dir", default=None)

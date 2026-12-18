@@ -233,10 +233,9 @@ def _t6b_threshold_sweep(analytics: dict[str, Any]) -> RenderedTable:
             fmt_pct(entry["recovery"]) if "recovery" in entry and entry["recovery"] is not None else "",
             f"{float(entry['cer_mean']):.3f}" if entry.get("cer_mean") is not None else "",
         ]
-        clfs = entry.get("classifiers") or {}
-        if not clfs:
-            rows.append(base_vals + ["all", "", "", "", "", "", ""])
-            continue
+        clfs = entry.get("classifiers")
+        if not isinstance(clfs, dict) or not clfs:
+            raise ValueError(f"threshold {tau_key}: classifiers missing or empty")
         for slot in sorted(clfs):
             c = clfs[slot]
             rows.append(

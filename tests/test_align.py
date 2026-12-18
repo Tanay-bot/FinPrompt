@@ -101,7 +101,7 @@ def test_align_exact_normalised_match_and_same_year_filter():
         year=2020,
         char_start=120,
     )
-    row = align_example(clean, [same_other_year, near], 0.90)
+    row = align_example(clean, [same_other_year, near], 0.90, ignore_year=False)
     assert row.aligned is True and row.status == "aligned"
     assert row.doc_id == "mm-002" and row.unit_id == "u-1" and row.unit_kind == "sentence"
     assert row.similarity == 1.0
@@ -136,21 +136,25 @@ def test_below_threshold_missing_keeps_best_similarity_and_reason():
 def test_missing_reasons_no_candidate_and_failure_precedence():
     clean = make_example("e-2", "Synthetic sentence about rates.", year=2022)
     other_year = make_unit("u-1", "Synthetic sentence about rates.", year=2020)
-    row = align_example(clean, [other_year], 0.90)
+    row = align_example(clean, [other_year], 0.90, ignore_year=False)
     assert row.status == "missing" and row.reason == "no candidate" and row.similarity == 0.0
     assert row.best_doc_id is None
 
-    row_fetch = align_example(clean, [other_year], 0.90, failures={2022: {"fetch": 2, "parse": 0}})
+    row_fetch = align_example(
+        clean, [other_year], 0.90, failures={2022: {"fetch": 2, "parse": 0}}, ignore_year=False
+    )
     assert row_fetch.reason == "fetch failure"
 
     row_parse = align_example(
-        clean, [other_year], 0.90, failures={2022: {"fetch": 1, "parse": 1}}
+        clean, [other_year], 0.90, failures={2022: {"fetch": 1, "parse": 1}}, ignore_year=False
     )
     assert row_parse.reason == "parse failure"  # parse failure takes precedence over fetch failure
 
     # When a same-year candidate exists but is below threshold, the reason is below threshold.
     weak = make_unit("u-2", "Completely unrelated synthetic wording here.", year=2022)
-    row_weak = align_example(clean, [weak], 0.90, failures={2022: {"fetch": 3, "parse": 0}})
+    row_weak = align_example(
+        clean, [weak], 0.90, failures={2022: {"fetch": 3, "parse": 0}}, ignore_year=False
+    )
     assert row_weak.reason == "below threshold"
 
 
@@ -205,14 +209,17 @@ def test_duplicate_clean_sentences_keep_distinct_ids_and_order():
 def test_ignore_year_searches_all_years_and_flags_fallback():
     clean = make_example("e-0", "Policy rates will remain restrictive for some time.", year=2020)
     unit = make_unit("u-0", "Policy rates will remain restrictive for some time.", year=2019)
-    same_year_row = align_example(clean, [unit], 0.90)
+    same_year_row = align_example(clean, [unit], 0.90, ignore_year=False)
     assert same_year_row.status == "missing" and same_year_row.reason == "no candidate"
-    row = align_example(clean, [unit], 0.90, ignore_year=True)
+    row = align_example(clean, [unit], 0.90)  # all-years pool is the library default
     assert row.aligned is True and row.unit_id == "u-0"
     assert row.year == 2020 and row.year_fallback is True
-    rows = align_examples([clean], [unit], 0.90, ignore_year=True)
+    same_year_unit = make_unit("u-1", "Policy rates will remain restrictive for some time.", year=2020)
+    same = align_example(clean, [same_year_unit], 0.90)
+    assert same.aligned is True and same.year_fallback is False
+    rows = align_examples([clean], [unit], 0.90)
     assert rows[0].to_dict() == row.to_dict()
-    sweep = threshold_sweep([clean], [unit], [0.80, 0.90, 0.95], ignore_year=True)
+    sweep = threshold_sweep([clean], [unit], [0.80, 0.90, 0.95])
     assert all(sweep[t][0].aligned for t in (0.80, 0.90, 0.95))
 
 
@@ -545,7 +552,7 @@ def test_audit_worksheet_roundtrip_and_precision(tmp_path):
     answers = {("A", item["example_id"]): ("yes" if i < 45 else "no") for i, item in enumerate(samples["A"])}
     _fill_worksheet(ws, answers)
     summary = score_audit_worksheet(ws, alignment_rows=rows)
-    assert summary["n_sampled"] == 50 and summary["confirmed"] == 45
+    assert summary["n"] == 50 and summary["confirmed"] == 45
     assert summary["precision"] == pytest.approx(0.9)
     assert summary["ci95"] == list(wilson_ci(45, 50))
     assert summary["low_similarity_flagged"] == 20 and summary["missing_checked"] == 10
@@ -760,7 +767,7 @@ def test_align_cli_end_to_end_synthetic(tmp_path, capsys):
     assert mod.main(score_argv) == 0
     capsys.readouterr()
     audit_summary = json.loads(audit_out.read_text(encoding="utf-8"))
-    assert audit_summary["n_sampled"] == 2 and audit_summary["confirmed"] == 1
+    assert audit_summary["n"] == 2 and audit_summary["confirmed"] == 1
     assert audit_summary["precision"] == pytest.approx(0.5)
     assert audit_summary["ci95"] == list(wilson_ci(1, 2))
     assert audit_summary["missing_checked"] == 1 and audit_summary["low_similarity_flagged"] == 0
@@ -784,3 +791,294 @@ def test_align_cli_refuses_missing_parsed_dir(tmp_path, capsys):
     )
     assert code == 2
     assert "error:" in capsys.readouterr().err
+
+
+# ------------------------------------------------------------------ Part B pipeline
+
+
+class _PipelineFakeLLM:
+    """Minimal offline LLM adapter for the Part B evaluate pipeline test."""
+
+    kind = "llm"
+    adapter_version = "1.0"
+
+    def __init__(self, slot: str, model_id: str, label: int = 2):
+        from runners.base import DecodeParams
+
+        self.slot = slot
+        self.model_id = model_id
+        self.model_revision = "a" * 40
+        self.tokenizer_revision = self.model_revision
+        self.quantisation = "bf16"
+        self.decode_params = DecodeParams()
+        self.retry_transient = False
+        self.label = label
+        self.calls = 0
+
+    def prepare(self) -> None:
+        pass
+
+    def close(self) -> None:
+        pass
+
+    def infer(self, prompt_text, *, label_tokens, decode):
+        from runners.base import RawOutput
+
+        self.calls += 1
+        return RawOutput(
+            raw_text="neutral",
+            parsed_label=self.label,
+            parsed=True,
+            input_tokens=1,
+            output_tokens=1,
+            cost_usd=0.0,
+            latency_ms=1,
+            meta={},
+        )
+
+
+def _small_partb_setup(tmp_path):
+    """Synthetic data + parsed units + CLI alignment; returns paths for pipeline tests."""
+    mod = _load_run_part_b()
+    data_dir = tmp_path / "data"
+    data_dir.mkdir()
+    rows_csv = [
+        "index,sentence,year,label,orig_index",
+        '1,"Synthetic sentence one about policy rates.",2020,0,10',
+        '2,"Synthetic sentence two about inflation.",2021,1,11',
+        '3,"Synthetic sentence three about growth.",2022,2,12',
+    ]
+    (data_dir / "test.csv").write_text("\n".join(rows_csv) + "\n", encoding="utf-8")
+    parsed = tmp_path / "parsed"
+    parsed.mkdir()
+    u1 = make_unit("mm-001-s-0001", "Synthetic sentence one about policy rates.", doc_id="mm-001", year=2020)
+    u2 = make_unit(
+        "sp-0001-s-0001", "synthetic sentence two about inflation.", doc_id="sp-0001", year=2021
+    )
+    sha1 = write_units_jsonl(parsed / "mm-001.jsonl", [u1])
+    sha2 = write_units_jsonl(parsed / "sp-0001.jsonl", [u2])
+    manifest = {
+        "schema_version": "1.0",
+        "parser_ver": "fedparse-1.0",
+        "docs": [
+            {"doc_id": "mm-001", "doc_year": 2020, "units_file": "mm-001.jsonl", "units_sha256": sha1},
+            {"doc_id": "sp-0001", "doc_year": 2021, "units_file": "sp-0001.jsonl", "units_sha256": sha2},
+        ],
+        "failures": {"fetch": [], "parse": []},
+    }
+    (parsed / "manifest.json").write_text(json.dumps(manifest), encoding="utf-8")
+    partb_dir = tmp_path / "runs" / "partb"
+    audit_dir = tmp_path / "audit"
+    argv = [
+        "align",
+        "--data-dir", str(data_dir),
+        "--parsed-dir", str(parsed),
+        "--master-dir", str(tmp_path / "no_master"),
+        "--config", str(ROOT / "configs" / "parser.yaml"),
+        "--out-dir", str(partb_dir),
+        "--audit-dir", str(audit_dir),
+        "--audit-pairs", "5",
+        "--audit-low", "5",
+        "--audit-missing", "5",
+    ]
+    assert mod.main(argv) == 0
+    return mod, data_dir, parsed, partb_dir, audit_dir
+
+
+def _write_clean_predictions(path: Path, slot: str, predictions: list[int]) -> Path:
+    rows = []
+    for i, pred in enumerate(predictions):
+        gold = i
+        rows.append(
+            {
+                "run_id": "clean",
+                "slot": slot,
+                "config_id": "cfg-cef9e7ea",
+                "example_id": f"fomc-944601-test-{i:04d}",
+                "gold_label": gold,
+                "predicted_label": pred,
+                "parsed": True,
+                "correct": pred == gold,
+            }
+        )
+    path.write_text("".join(json.dumps(r) + "\n" for r in rows), encoding="utf-8")
+    return path
+
+
+def _fake_render_fn():
+    import hashlib
+    from types import SimpleNamespace
+
+    def render_fn(config, sentence):
+        text = f"PROMPT {sentence}"
+        return SimpleNamespace(
+            config_id="cfg-cef9e7ea",
+            text=text,
+            prompt_hash=hashlib.sha256(text.encode("utf-8")).hexdigest(),
+            label_tokens={"hawkish": 1, "dovish": 0, "neutral": 2},
+        )
+
+    return render_fn
+
+
+def test_partb_pipeline_align_audit_evaluate_feeds_report_loaders(tmp_path, capsys, monkeypatch):
+    import report.build as rb
+    import runners.registry as registry
+    from report.tables import _t6b_threshold_sweep
+
+    mod, data_dir, parsed, partb_dir, audit_dir = _small_partb_setup(tmp_path)
+    capsys.readouterr()
+
+    # Fill every sample A row as confirmed and score through the CLI default schema.
+    worksheet = audit_dir / "audit_worksheet.csv"
+    with worksheet.open("r", encoding="utf-8", newline="") as fh:
+        ws_rows = list(csv.DictReader(fh))
+    for row in ws_rows:
+        if row["sample"] == "A":
+            row["confirmed"] = "yes"
+    with worksheet.open("w", encoding="utf-8", newline="") as fh:
+        writer = csv.DictWriter(fh, fieldnames=AUDIT_COLUMNS, lineterminator="\n")
+        writer.writeheader()
+        writer.writerows(ws_rows)
+    audit_out = partb_dir / "audit.json"
+    assert mod.main(
+        [
+            "audit-score",
+            "--worksheet", str(worksheet),
+            "--alignment", str(partb_dir / "alignment.csv"),
+            "--out", str(audit_out),
+        ]
+    ) == 0
+    capsys.readouterr()
+    audit = rb.load_audit_json(audit_out)
+    assert audit["n"] == 2 and audit["confirmed"] == 2 and audit["precision"] == 1.0
+
+    clean_l1 = _write_clean_predictions(tmp_path / "clean_L1.jsonl", "L1", [0, 1, 2])
+    clean_l3 = _write_clean_predictions(tmp_path / "clean_L3.jsonl", "L3", [0, 1, 2])
+    created: list[_PipelineFakeLLM] = []
+
+    def fake_build_adapter(entry, **kwargs):
+        adapter = _PipelineFakeLLM(entry["slot"], str(entry["model_id"]))
+        created.append(adapter)
+        return adapter
+
+    monkeypatch.setattr(registry, "build_adapter", fake_build_adapter)
+    monkeypatch.setattr(mod, "_make_render_fn", lambda configs, task, configs_dir: _fake_render_fn())
+
+    runs_dir = tmp_path / "runs"
+    eval_out = tmp_path / "partb_eval.json"
+    eval_argv = [
+        "evaluate",
+        "--alignment", str(partb_dir / "alignment.csv"),
+        "--data-dir", str(data_dir),
+        "--parsed-dir", str(parsed),
+        "--master-dir", str(tmp_path / "no_master"),
+        "--parser-config", str(ROOT / "configs" / "parser.yaml"),
+        "--runs-dir", str(runs_dir),
+        "--cache", str(tmp_path / "cache.sqlite"),
+        "--configs-dir", str(ROOT / "configs"),
+        "--models", str(ROOT / "configs" / "models.yaml"),
+        "--prices", str(ROOT / "configs" / "prices.yaml"),
+        "--slots", "L1,L3",
+        "--clean-predictions", f"L1={clean_l1}",
+        "--clean-predictions", f"L3={clean_l3}",
+        "--run-id-prefix", "20261218T000000Z",
+        "--eval-out", str(eval_out),
+    ]
+    assert mod.main(eval_argv) == 0
+    stdout = capsys.readouterr().out
+    assert "L1:" in stdout and "L3:" in stdout and "thresholds:" in stdout
+    assert len(created) == 2 and all(a.calls == 2 for a in created)  # 2 aligned examples per slot
+
+    # Report loaders accept the real producer outputs (alignment + audit + thresholds).
+    inputs = rb.load_part_b_inputs(partb_dir)
+    assert len(inputs["alignment_rows"]) == 3
+    assert inputs["audit"]["n"] == 2
+    thresholds = inputs["thresholds"]
+    assert set(thresholds) == {"0.80", "0.90", "0.95"}
+    for tau_key in ("0.80", "0.90", "0.95"):
+        entry = thresholds[tau_key]
+        assert entry["n"] == 3 and entry["aligned"] == 2 and entry["missing"] == 1
+        assert entry["recovery"] == pytest.approx(2 / 3)
+        assert set(entry["classifiers"]) == {"L1", "L3"}
+        for clf in entry["classifiers"].values():
+            assert clf["identity_ok"] is True and clf["missing"] == 1
+    headers, rows = _t6b_threshold_sweep({"part_b": {"n": 3, "thresholds": thresholds}})
+    assert "classifier" in headers and len(rows) == 6
+    assert {r[6] for r in rows} == {"L1", "L3"}
+    assert all(r[10] != "" for r in rows)  # delta_pp present, no blank fallback rows
+
+    # Extracted manifests record the full split size while calling aligned rows only.
+    for slot in ("L1", "L3"):
+        manifest_path = runs_dir / f"20261218T000000Z_partb_{slot}_base" / "manifest.json"
+        manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+        assert manifest["dataset"]["n"] == 3
+        assert manifest["counts"]["planned"] == 2 and manifest["counts"]["missing"] == 0
+    eval_doc = json.loads(eval_out.read_text(encoding="utf-8"))
+    assert set(eval_doc["classifiers"]) == {"L1", "L3"}
+    assert eval_doc["classifiers"]["L1"]["identity_ok"] is True
+
+
+def test_evaluate_preflight_refuses_missing_clean_predictions_before_inference(tmp_path, capsys, monkeypatch):
+    import runners.registry as registry
+
+    mod, data_dir, parsed, partb_dir, _audit_dir = _small_partb_setup(tmp_path)
+    capsys.readouterr()
+    built: list[str] = []
+
+    def fake_build_adapter(entry, **kwargs):
+        built.append(str(entry.get("slot")))
+        raise AssertionError("adapter must not be built before clean-prediction preflight")
+
+    monkeypatch.setattr(registry, "build_adapter", fake_build_adapter)
+    monkeypatch.setattr(mod, "_make_render_fn", lambda configs, task, configs_dir: _fake_render_fn())
+    empty_clean = tmp_path / "empty_clean"
+    empty_clean.mkdir()
+    runs_dir = tmp_path / "runs_empty"
+    runs_dir.mkdir()
+    rc = mod.main(
+        [
+            "evaluate",
+            "--alignment", str(partb_dir / "alignment.csv"),
+            "--data-dir", str(data_dir),
+            "--parsed-dir", str(parsed),
+            "--master-dir", str(tmp_path / "no_master"),
+            "--parser-config", str(ROOT / "configs" / "parser.yaml"),
+            "--runs-dir", str(runs_dir),
+            "--clean-runs-dir", str(empty_clean),
+            "--cache", str(tmp_path / "cache.sqlite"),
+            "--configs-dir", str(ROOT / "configs"),
+            "--models", str(ROOT / "configs" / "models.yaml"),
+            "--prices", str(ROOT / "configs" / "prices.yaml"),
+            "--slots", "L1",
+        ]
+    )
+    stderr = capsys.readouterr().err
+    assert rc == 1 and "no complete clean Part A predictions" in stderr
+    assert built == []
+    assert list(runs_dir.iterdir()) == []
+
+    # A clean file missing an example is also refused before any adapter call.
+    partial = _write_clean_predictions(tmp_path / "clean_partial.jsonl", "L1", [0, 1])
+    partial.write_text(partial.read_text(encoding="utf-8").splitlines()[0] + "\n", encoding="utf-8")
+    rc2 = mod.main(
+        [
+            "evaluate",
+            "--alignment", str(partb_dir / "alignment.csv"),
+            "--data-dir", str(data_dir),
+            "--parsed-dir", str(parsed),
+            "--master-dir", str(tmp_path / "no_master"),
+            "--parser-config", str(ROOT / "configs" / "parser.yaml"),
+            "--runs-dir", str(runs_dir),
+            "--cache", str(tmp_path / "cache.sqlite"),
+            "--configs-dir", str(ROOT / "configs"),
+            "--models", str(ROOT / "configs" / "models.yaml"),
+            "--prices", str(ROOT / "configs" / "prices.yaml"),
+            "--slots", "L1",
+            "--clean-predictions", f"L1={partial}",
+        ]
+    )
+    stderr2 = capsys.readouterr().err
+    assert rc2 == 1 and "lack" in stderr2
+    assert built == []
+    assert list(runs_dir.iterdir()) == []

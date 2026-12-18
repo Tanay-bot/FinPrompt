@@ -7,12 +7,13 @@ The alignment is deterministic:
 - Normalisation (for matching and CER only) is :func:`report.metrics.normalize_for_matching`.
 - Similarity is the normalised indel ratio ``rapidfuzz.fuzz.ratio / 100``.
 - Candidate pool = all parsed units (all document types) for the protocol
-  primary (``ignore_year=True``, selected by ``configs/parser.yaml``
-  ``candidate_pool: all`` and ``scripts/run_part_b.py``). Rows matched on a
-  different document year are flagged ``year_fallback=True``. The dataset
+  primary (the library default ``ignore_year=True``, selected by
+  ``configs/parser.yaml`` ``candidate_pool: all`` and ``scripts/run_part_b.py``).
+  Aligned rows whose chosen document year differs from the example year (or
+  whose example has no year) are flagged ``year_fallback=True``. The dataset
   ``year`` column does not match source-document years (pre-run amendment
   2026-12-18), so ``ignore_year=False`` searches same-year units as a diagnostic
-  only. Examples with no year always search all units and are flagged the same way.
+  only; missing rows carry the search-mode flag.
 - Best candidate with similarity >= ``tau`` is accepted; otherwise the example
   is ``missing`` with a reason (``below threshold`` / ``no candidate`` /
   ``fetch failure`` / ``parse failure``).
@@ -627,7 +628,9 @@ def _row_from_scores(
         ext_norm_len=len(chosen.norm),
         best_doc_id=None,
         best_unit_id=None,
-        year_fallback=year_fallback,
+        year_fallback=bool(
+            example.year is None or int(chosen.doc_year) != int(example.year)
+        ),
     )
 
 
@@ -648,8 +651,9 @@ def _align_multi(
     for entry in entries:
         by_year[entry.doc_year].append(entry)
 
-    # Batch scoring per candidate pool: same-year by default, all units for
-    # year=None examples or ignore_year=True (rows flagged year_fallback).
+    # Batch scoring per candidate pool: all units by default (ignore_year=True)
+    # and for year=None examples; same-year units only when ignore_year=False
+    # (diagnostic). Cross-year search is recorded by year_fallback.
     groups: dict[int | None, list[int]] = defaultdict(list)
     for idx, ex in enumerate(examples_list):
         key: int | None = None if (ignore_year or ex.year is None) else int(ex.year)
@@ -691,13 +695,13 @@ def align_examples(
     tau: float,
     *,
     failures: Mapping[Any, Any] | None = None,
-    ignore_year: bool = False,
+    ignore_year: bool = True,
 ) -> list[AlignmentRow]:
     """Align every example; one row per example in input order, no silent drops.
 
-    Candidate pool = same-year units (primary protocol). With
-    ``ignore_year=True`` (or when an example has ``year=None``) all units are
-    searched and rows are flagged ``year_fallback=True``.
+    Candidate pool = all parsed units (primary protocol, ``ignore_year=True``).
+    Aligned rows on a different document year carry ``year_fallback=True``.
+    ``ignore_year=False`` restricts the search to same-year units (diagnostic).
     """
     tau = _validate_tau(tau)
     return _align_multi(examples, units, [tau], failures, ignore_year)[tau]
@@ -709,7 +713,7 @@ def align_example(
     tau: float,
     *,
     failures: Mapping[Any, Any] | None = None,
-    ignore_year: bool = False,
+    ignore_year: bool = True,
 ) -> AlignmentRow:
     """Align one example (DESIGN §5 interface)."""
     return align_examples([example], units, tau, failures=failures, ignore_year=ignore_year)[0]
@@ -721,7 +725,7 @@ def threshold_sweep(
     taus: Sequence[float],
     *,
     failures: Mapping[Any, Any] | None = None,
-    ignore_year: bool = False,
+    ignore_year: bool = True,
 ) -> dict[float, list[AlignmentRow]]:
     """Align at each threshold in ``taus``; results equal independent runs."""
     tau_list = [_validate_tau(t) for t in taus]
@@ -1036,7 +1040,7 @@ def score_audit_worksheet(
     precision = confirmed / n_a
     lo, hi = wilson_ci(confirmed, n_a)
     return {
-        "n_sampled": int(n_a),
+        "n": int(n_a),
         "confirmed": int(confirmed),
         "precision": float(precision),
         "ci95": [float(lo), float(hi)],

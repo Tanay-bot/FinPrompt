@@ -166,7 +166,6 @@ tau_sweep: [0.80, 0.90, 0.95]
 # share the year), so the primary pool is all years (all document types).
 # Same-year alignment stays as a diagnostic only.
 candidate_pool: all
-candidate_pool_diagnostic: same-year
 
 # Master files: 1,327 public Federal Reserve documents (230 minutes, 63 press
 # conferences, 1,034 speeches) pinned to one upstream commit. Must match

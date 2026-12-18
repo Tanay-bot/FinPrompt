@@ -705,7 +705,7 @@ def test_metrics_document_schema_and_values():
         "20261218T000000Z_parta_L1_all56.json",
         "20261218T000001Z_parta_A0_bare.json",
         "20261218T000002Z_partb_L1_base.json",
-        "20261218T000003Z_partb_A0_base.json",
+        "20261218T000003Z_partb_A0_bare.json",
     ]
     assert doc["provenance"]["all_dirty_false"] is True
 
@@ -954,11 +954,11 @@ def _write_real_style_runs(base: Path, n: int = 496) -> tuple[Path, Path]:
             if c_idx > 0 and (c_idx + j) % (9 + c_idx % 3) == 0:
                 pred = (gold[j] + 1) % 3
             rows.append(row(rid, "L1", "synthetic/llm-real-style", "1" * 40, cid, j, pred))
-    cs_all = {"name": "all56", "path": "grids", "sha256": "0" * 64, "n_configs": 56, "n_unique_prompts": 56}
+    cs_all = {"name": "L1_all56", "path": "grids", "sha256": "0" * 64, "n_configs": 56, "n_unique_prompts": 56}
     write_run(rid, "L1", "synthetic/llm-real-style", "1" * 40, "bf16", cs_all, rows, "synthetic")
     rid_a = "20261218T010001Z_parta_A0_bare"
     rows_a = [row(rid_a, "A0", "gtfintechlab/FOMC-RoBERTa", "2" * 40, "anchor-bare", j, clean_a0[j]) for j in range(n)]
-    cs_bare = {"name": "bare", "path": None, "sha256": None, "n_configs": 1, "n_unique_prompts": 1}
+    cs_bare = {"name": "A0_bare", "path": None, "sha256": None, "n_configs": 1, "n_unique_prompts": 1}
     write_run(rid_a, "A0", "gtfintechlab/FOMC-RoBERTa", "2" * 40, "fp32", cs_bare, rows_a, "synthetic")
     aligned = 440
     partb_dir = base / "partb"
@@ -1011,9 +1011,11 @@ def _write_real_style_runs(base: Path, n: int = 496) -> tuple[Path, Path]:
             pred = (gold[j] + 1) % 3
         rows.append(row(rid, "L1", "synthetic/llm-real-style", "1" * 40, "cfg-cef9e7ea", j, pred))
     write_run(rid, "L1", "synthetic/llm-real-style", "1" * 40, "bf16",
-              {"name": "base", "path": "grids", "sha256": "0" * 64, "n_configs": 1, "n_unique_prompts": aligned},
+              {"name": "partb_base", "path": "configs/base.yaml",
+               "sha256": "9636650ee5a0e8518d03986bcc9e3e4c0b6f135f409014d770220af259c6c971",
+               "n_configs": 1, "n_unique_prompts": aligned},
               rows, "synthetic")
-    rid = "20261218T010003Z_partb_A0_base"
+    rid = "20261218T010003Z_partb_A0_bare"
     rows = []
     for j in range(aligned):
         pred = clean_a0[j]
@@ -1021,7 +1023,7 @@ def _write_real_style_runs(base: Path, n: int = 496) -> tuple[Path, Path]:
             pred = (gold[j] + 1) % 3
         rows.append(row(rid, "A0", "gtfintechlab/FOMC-RoBERTa", "2" * 40, "anchor-bare", j, pred))
     write_run(rid, "A0", "gtfintechlab/FOMC-RoBERTa", "2" * 40, "fp32",
-              {"name": "bare", "path": None, "sha256": None, "n_configs": 1, "n_unique_prompts": aligned},
+              {"name": "A0_bare", "path": None, "sha256": None, "n_configs": 1, "n_unique_prompts": aligned},
               rows, "synthetic")
     return runs_dir, partb_dir
 

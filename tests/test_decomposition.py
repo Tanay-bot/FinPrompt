@@ -489,7 +489,7 @@ def test_t22_audit_worksheet_joins_alignment_csv_and_precision(tmp_path):
 
     loaded_rows = read_alignment_csv(alignment_path)
     summary = score_audit_worksheet(ws, alignment_rows=loaded_rows)
-    assert summary["n_sampled"] == 2 and summary["confirmed"] == 1
+    assert summary["n"] == 2 and summary["confirmed"] == 1
     assert summary["precision"] == pytest.approx(0.5)
     assert summary["ci95"] == list(wilson_ci(1, 2))
     assert summary["missing_checked"] == 1 and summary["low_similarity_flagged"] == 0

@@ -219,7 +219,7 @@ Orchestrator order: (1) refuse when `require_clean` and `git status --porcelain`
 | `configs/grid_ofat.json` | W1 (perturb) | `{version, base_config_id, configs: [{index, config_id, label, config}]}` — 16 entries; `index` = 0-based enumeration position (base at 0) |
 | `configs/grid_random40.json` | W1 (perturb) | `{version, seed, configs: [{sample_index, config_id, api_reduced, config}]}` — 40 entries in sampled order; `sample_index` = 0-based draw order (0–39); `api_reduced: true` for 0–11 |
 | `configs/demos_fomc.json` | W1 (perturb) | `{version, hash_rule, picks: [{tag, example_id, label, sha256}]}` — 4 picks in order A `[N1,H1,D1,N2]` (order B = reversed); tags/IDs, labels and full hashes only; **no sentence text, no word counts** |
-| `configs/parser.yaml` | W2 (partb-data) | `parser_ver, normalization rules, clause markers, tau_primary, tau_sweep` |
+| `configs/parser.yaml` | W2 (partb-data) | `parser_ver, normalization rules, clause markers, tau_primary, tau_sweep, candidate_pool` (all-years primary; §0), master file pins |
 
 All `config` objects contain exactly the 8 keys of §4.2; `index` and `sample_index` are 0-based integers. Config sets: local 56 = OFAT 16 + random 40; API 28 = OFAT 16 + random entries with `api_reduced: true` (defined, not run). `demos.py` maps each `tag` to `(label, sentence_text)` from the train split at render time and never writes sentence text to disk.
 
@@ -239,7 +239,7 @@ Python 3.12 (workspace), `requires-python = ">=3.11"`. Extras: `core` (huggingfa
 
 ## 9. Naming and versioning
 
-`run_id = <UTC YYYYMMDDTHHMMSSZ>_<scope>_<slot>_<grid>` (e.g., `20261218T101500Z_parta_L1_all56`, `..._partb_A0_base`). Final manifests are copied to `report/run_manifests/<run_id>.json`; predictions stay in gitignored `runs/`. Tables: `report/tables/t1_spread.csv`, `t1_per_config.csv`, `t2_ofat.csv`, `t2_factor_range.csv`, `t3_label_shift.csv`, `t4_random_grid.csv`, `t4_residuals.csv`, `t5_mcnemar.csv`, `t6_decomposition.csv`, `t6b_threshold_sweep.csv`, `t7_audit.csv`, `t8_cost.csv`. Figures: `f1_spread.svg`, `f2_ofat.svg`, `f3_label_shift.svg`, `f4_decomposition.svg`.
+`run_id = <UTC YYYYMMDDTHHMMSSZ>_<scope>_<slot>_<grid>` (e.g., `20261218T101500Z_parta_L1_all56`, `..._partb_A0_bare`). Final manifests are copied to `report/run_manifests/<run_id>.json`; predictions stay in gitignored `runs/`. Tables: `report/tables/t1_spread.csv`, `t1_per_config.csv`, `t2_ofat.csv`, `t2_factor_range.csv`, `t3_label_shift.csv`, `t4_random_grid.csv`, `t4_residuals.csv`, `t5_mcnemar.csv`, `t6_decomposition.csv`, `t6b_threshold_sweep.csv`, `t7_audit.csv`, `t8_cost.csv`. Figures: `f1_spread.svg`, `f2_ofat.svg`, `f3_label_shift.svg`, `f4_decomposition.svg`.
 
 ## 10. Invariants and error handling
 
