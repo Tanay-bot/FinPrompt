@@ -649,3 +649,21 @@ def test_parse_only_mode_uses_cached_raw_files(tmp_path, monkeypatch, capsys):
     assert code == 0
     out = capsys.readouterr().out
     assert "parsed=2" in out and "docs=2" in out
+
+
+def test_parser_yaml_master_pins_match_code():
+    """configs/parser.yaml and fetch_sources.MASTER_SPECS must not drift apart."""
+    cfg = load_parser_config(ROOT / "configs" / "parser.yaml")
+    mf = cfg["master_files"]
+    assert mf["total_rows"] == 1327 == sum(spec.expected_rows for spec in MASTER_SPECS)
+    assert mf["commit"] == "98646987452b326507479cf641571b33814bb73f"
+    yaml_files = {entry["name"]: entry for entry in mf["files"]}
+    assert set(yaml_files) == {spec.name for spec in MASTER_SPECS}
+    for spec in MASTER_SPECS:
+        entry = yaml_files[spec.name]
+        assert entry["sha256"] == spec.sha256
+        assert entry["expected_rows"] == spec.expected_rows
+        assert entry["kind"] == spec.kind and entry["doc_type"] == spec.doc_type
+        assert entry["prefix"] == spec.prefix and entry["digits"] == spec.digits
+        assert entry["url_column"] == spec.url_column and entry["year_column"] == spec.year_column
+    assert cfg["tau_primary"] == 0.90 and cfg["tau_sweep"] == [0.80, 0.90, 0.95]

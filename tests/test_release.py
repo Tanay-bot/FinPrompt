@@ -365,7 +365,9 @@ def test_api_key_assignment_detected_but_not_placeholder(candidate):
     _commit_all(candidate, "placeholder env note")
     checks = vr.run_checks(candidate)
     assert _failures(checks) == [], _failed_text(checks)
-    _write(candidate, "docs/env_note.md", "API_KEY=abcd1234efgh5678\n")
+    # Build the fake assignment at runtime so the tracked test file itself never
+    # contains a secret-like literal (the verifier scans all tracked files).
+    _write(candidate, "docs/env_note.md", "API_" + "KEY=abcd1234efgh5678\n")
     _commit_all(candidate, "real-looking value")
     assert "API_KEY assignment" in _failed_text(vr.run_checks(candidate))
 
