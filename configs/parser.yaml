@@ -1,0 +1,205 @@
+# finprompt — Part B parser and alignment settings (fedparse-1.0).
+# Normative contract: docs/DESIGN.md §2, §4.7, §5, §6; planning artifact 04 §3–§5.
+# Parser code: attribute/parse_fed.py; fetcher: attribute/fetch_sources.py.
+
+version: "1.0"
+parser_ver: fedparse-1.0
+
+# Absolute base for master-file paths (master URLs are site-relative).
+base_url: "https://www.federalreserve.gov"
+
+# Normalization used for alignment matching and CER only (never fed to models).
+normalization:
+  unicode_form: NFKC
+  lowercase: true
+  curly_quotes_to_ascii: true
+  curly_double_quotes_to_ascii: true
+  dashes_to_hyphen: true
+  collapse_whitespace: true
+  strip_whitespace: true
+  strip_surrounding_punctuation: true
+  strip_surrounding_quotes: true
+
+# Deterministic rule-based sentence segmentation (no statistical tokenizer).
+sentence:
+  join_hyphenated_linebreaks: true
+  require_capital_after_period: true
+  abbreviations:
+    - "mr."
+    - "mrs."
+    - "ms."
+    - "dr."
+    - "prof."
+    - "jr."
+    - "sr."
+    - "st."
+    - "mt."
+    - "u.s."
+    - "u.s.a."
+    - "u.k."
+    - "e.g."
+    - "i.e."
+    - "etc."
+    - "vs."
+    - "v."
+    - "no."
+    - "nos."
+    - "inc."
+    - "corp."
+    - "co."
+    - "ltd."
+    - "gov."
+    - "sen."
+    - "rep."
+    - "gen."
+    - "col."
+    - "lt."
+    - "sgt."
+    - "capt."
+    - "rev."
+    - "hon."
+    - "jan."
+    - "feb."
+    - "mar."
+    - "apr."
+    - "jun."
+    - "jul."
+    - "aug."
+    - "sep."
+    - "sept."
+    - "oct."
+    - "nov."
+    - "dec."
+    - "fig."
+    - "figs."
+    - "vol."
+    - "pp."
+    - "p."
+    - "cf."
+    - "al."
+    - "approx."
+    - "est."
+    - "min."
+    - "max."
+    - "dept."
+    - "univ."
+    - "assn."
+    - "bros."
+    - "plc."
+
+# Clause-span candidates: sentence clauses split at ';' and at contrast markers.
+# Word markers start the right-hand span; ';' stays with the left-hand span and is trimmed.
+clause:
+  markers:
+    - ";"
+    - "but"
+    - "however"
+    - "although"
+    - "though"
+    - "even though"
+    - "while"
+    - "whereas"
+    - "yet"
+  min_clauses: 2
+
+# HTML main-body extraction.
+html:
+  remove_tags:
+    - script
+    - style
+    - noscript
+    - iframe
+    - nav
+    - header
+    - footer
+    - aside
+    - form
+    - button
+    - select
+    - svg
+    - title
+  # id/class tokens starting with one of these prefixes are boilerplate chrome.
+  drop_id_class_prefixes:
+    - nav
+    - header
+    - masthead
+    - footer
+    - sidebar
+    - breadcrumb
+    - share
+    - social
+    - related
+    - skip
+    - banner
+    - search
+    - cookie
+    - menu
+    - subnav
+    - toplinks
+    - feedback
+    - toolbar
+    - modal
+    - popup
+    - alert
+  # Short block elements whose whole text matches one of these patterns are dropped.
+  boilerplate_patterns:
+    - "^\\[?return to top( of page)?\\]?$"
+    - "^\\[?back to top\\]?$"
+    - "^home \\|.*"
+    - "^last update(d)?:.*"
+    - "^to comment on this site.*"
+    - "^accessibility\\b.*"
+    - "^\\d{4} (speeches|testimony|minutes|press conferences)$"
+    - "^print( this page)?$"
+  boilerplate_max_chars: 300
+
+pdf:
+  # A PDF that yields fewer characters than this is a parse failure, not a silent drop.
+  min_chars: 20
+
+# Alignment thresholds (used by attribute/align.py in W3).
+tau_primary: 0.90
+tau_sweep: [0.80, 0.90, 0.95]
+
+# Master files: 1,327 public Federal Reserve documents (230 minutes, 63 press
+# conferences, 1,034 speeches) pinned to one upstream commit. Must match
+# attribute/fetch_sources.py MASTER_SPECS and its sha256 pins.
+master_files:
+  repo: gtfintechlab/fomc-hawkish-dovish
+  commit: 98646987452b326507479cf641571b33814bb73f
+  raw_url_template: "https://raw.githubusercontent.com/gtfintechlab/fomc-hawkish-dovish/98646987452b326507479cf641571b33814bb73f/data/master_files/{name}"
+  total_rows: 1327
+  files:
+    - name: master_mm_final_Oct_2024.xlsx
+      kind: xlsx
+      doc_type: minutes
+      prefix: mm
+      digits: 3
+      expected_rows: 230
+      sha256: 8c861fbed6caff6f4c9f202e5f1429fd0329254b7d847dbe1b6fd60f4ee08324
+      url_column: Url
+      year_column: Year
+      notes: FOMC meeting minutes pages (HTML), 1996 onward.
+    - name: master_pc_final.xlsx
+      kind: xlsx
+      doc_type: press_conference
+      prefix: pc
+      digits: 2
+      expected_rows: 63
+      sha256: 1ae1fa114ea5104d356bda8f9a36b2616f1b903c8beafa63f7a6fe40afdaf930
+      url_column: TranscriptUrl
+      year_column: Year
+      notes: >-
+        Press-conference transcripts. The master Url column points to a short
+        HTML briefing page (about 540 characters of text), so the fetcher uses
+        TranscriptUrl, which serves the PDF transcript from federalreserve.gov.
+    - name: master_speech_final.csv
+      kind: csv
+      doc_type: speech
+      prefix: sp
+      digits: 4
+      expected_rows: 1034
+      sha256: 8568030ef4ae83cf1abd4ed365c0d8380adba7e3f73b7adc3a4a6bfeff0fdf8a
+      url_column: Url
+      year_column: Date
+      notes: Board speeches (HTML); year is parsed from the trailing year in Date.
