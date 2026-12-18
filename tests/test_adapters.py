@@ -755,7 +755,14 @@ def test_registry_build_adapter_is_lazy_and_price_guarded(models_cfg, prices_cfg
     enabled_api = copy.deepcopy(models_cfg)
     for slot, provider in (("A1", "openai"), ("A2", "anthropic")):
         entry = _slot_entry(enabled_api, slot)
-        entry.update({"enabled": True, "model_id": f"{provider}-fake-model", "revision": "rev-1", "tokenizer_revision": "rev-1"})
+        entry.update(
+            {
+                "enabled": True,
+                "model_id": f"{provider}-fake-model",
+                "revision": "rev-1",
+                "tokenizer_revision": "rev-1",
+            }
+        )
     for slot in ("A1", "A2"):
         with pytest.raises(ValueError):
             build_adapter(select_slot(enabled_api, slot), prices=prices_cfg)
@@ -764,8 +771,22 @@ def test_registry_build_adapter_is_lazy_and_price_guarded(models_cfg, prices_cfg
 
     good_prices = {
         "entries": [
-            {"slot": "A1", "provider": "openai", "model_id": "openai-fake-model", "verified": True, "input_per_mtok": 0.2, "output_per_mtok": 0.8},
-            {"slot": "A2", "provider": "anthropic", "model_id": "anthropic-fake-model", "verified": True, "input_per_mtok": 0.25, "output_per_mtok": 1.0},
+            {
+                "slot": "A1",
+                "provider": "openai",
+                "model_id": "openai-fake-model",
+                "verified": True,
+                "input_per_mtok": 0.2,
+                "output_per_mtok": 0.8,
+            },
+            {
+                "slot": "A2",
+                "provider": "anthropic",
+                "model_id": "anthropic-fake-model",
+                "verified": True,
+                "input_per_mtok": 0.25,
+                "output_per_mtok": 1.0,
+            },
         ]
     }
     openai_adapter = build_adapter(select_slot(enabled_api, "A1"), prices=good_prices)

@@ -137,7 +137,12 @@ def build_parser() -> argparse.ArgumentParser:
         default=None,
         help="vLLM dtype; on T4 GPUs use float16 (auto may select bfloat16)",
     )
-    parser.add_argument("--tensor-parallel-size", type=int, default=1, help="vLLM tensor parallel size (2 on Kaggle 2x T4)")
+    parser.add_argument(
+        "--tensor-parallel-size",
+        type=int,
+        default=1,
+        help="vLLM tensor parallel size (2 on Kaggle 2x T4)",
+    )
     parser.add_argument("--gpu-memory-utilization", type=float, default=0.90)
     parser.add_argument("--max-model-len", type=int, default=2048)
     return parser

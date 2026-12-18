@@ -102,7 +102,11 @@ def verify(out_dir: Path, revision: str) -> dict[str, dict[str, object]]:
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description="Download the pinned FOMC dataset split files.")
     parser.add_argument("--revision", default=DATASET_REVISION, help="HF dataset revision (must equal the pinned SHA)")
-    parser.add_argument("--out", default=str(ROOT / "data" / "fomc_communication"), help="output directory (gitignored)")
+    parser.add_argument(
+        "--out",
+        default=str(ROOT / "data" / "fomc_communication"),
+        help="output directory (gitignored)",
+    )
     parser.add_argument("--force", action="store_true", help="re-download even if files exist")
     args = parser.parse_args(argv)
 
@@ -161,7 +165,10 @@ def main(argv: list[str] | None = None) -> int:
 
     summary = verify(out_dir, revision)
     for split, info in summary.items():
-        print(f"{split}: n={info['n']} counts={info['counts']} unique_ids={info['unique_ids']} unique_texts={info['unique_texts']}")
+        print(
+            f"{split}: n={info['n']} counts={info['counts']} "
+            f"unique_ids={info['unique_ids']} unique_texts={info['unique_texts']}"
+        )
     print("sha256:")
     for name in SPLIT_FILES:
         print(f"  {name}: {files[name]['sha256']}")

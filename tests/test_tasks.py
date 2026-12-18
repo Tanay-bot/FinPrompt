@@ -25,7 +25,7 @@ HEADER = "index,sentence,year,label,orig_index\n"
 
 
 def write_csv(path: Path, rows: list[tuple[int, str, str, int, int]], bom: bool = True) -> Path:
-    text = HEADER + "".join(f"{i},\"{s}\",{y},{l},{o}\n" for i, s, y, l, o in rows)
+    text = HEADER + "".join(f"{i},\"{s}\",{y},{lab},{o}\n" for i, s, y, lab, o in rows)
     path.write_text(text, encoding="utf-8-sig" if bom else "utf-8")
     return path
 

@@ -9,8 +9,8 @@ import os
 import time
 from typing import Any, Callable
 
-from runners.base import ADAPTER_VERSION, DecodeParams, RawOutput, apply_parser
 from runners.api_openai import validate_price_entry
+from runners.base import ADAPTER_VERSION, DecodeParams, RawOutput, apply_parser
 
 
 class AnthropicAdapter:
