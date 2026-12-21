@@ -876,6 +876,13 @@ def _fake_vllm_module(calls):
         def __init__(self, **kwargs):
             calls["init"] = kwargs
 
+            def _shutdown():
+                calls["engine_shutdown"] = True
+
+            self.llm_engine = types.SimpleNamespace(
+                engine_core=types.SimpleNamespace(shutdown=_shutdown)
+            )
+
         def get_tokenizer(self):
             return FakeTokenizer()
 
@@ -889,6 +896,15 @@ def _fake_vllm_module(calls):
 
     mod.LLM = LLM
     mod.SamplingParams = SamplingParams
+    dist = types.ModuleType("vllm.distributed")
+
+    def _cleanup():
+        calls["dist_cleanup"] = calls.get("dist_cleanup", 0) + 1
+
+    dist.cleanup_dist_env_and_memory = _cleanup
+    dist.destroy_model_parallel = lambda: calls.__setitem__("destroy_mp", True)
+    dist.destroy_distributed_environment = lambda: calls.__setitem__("destroy_env", True)
+    mod.distributed = dist
     return mod
 
 
@@ -897,7 +913,9 @@ def test_local_vllm_adapter_with_fake_vllm(monkeypatch):
     from tasks.fomc import FomcTask
 
     calls = {}
-    monkeypatch.setitem(sys.modules, "vllm", _fake_vllm_module(calls))
+    fake_vllm = _fake_vllm_module(calls)
+    monkeypatch.setitem(sys.modules, "vllm", fake_vllm)
+    monkeypatch.setitem(sys.modules, "vllm.distributed", fake_vllm.distributed)
     task = FomcTask()
     adapter = LocalVllmAdapter(
         slot="L1",
@@ -932,6 +950,61 @@ def test_local_vllm_adapter_with_fake_vllm(monkeypatch):
         adapter.infer(" ".join(["word"] * 70), label_tokens=tokens, decode=DecodeParams())
     adapter.close()
     assert adapter._prepared is False
+    # Sequential multi-slot runs must stop the engine and clear vLLM's
+    # process-global distributed state before the next model loads.
+    assert calls.get("engine_shutdown") is True
+    assert calls.get("dist_cleanup") == 1
+    assert "destroy_mp" not in calls and "destroy_env" not in calls
+
+
+def test_local_vllm_close_is_gated_falls_back_and_logs_failures(monkeypatch, capsys):
+    import types
+
+    from runners.local_vllm import LocalVllmAdapter
+
+    dist = types.ModuleType("vllm.distributed")
+    calls = {"cleanup": 0, "destroy_mp": 0}
+
+    def _cleanup():
+        calls["cleanup"] += 1
+
+    dist.cleanup_dist_env_and_memory = _cleanup
+    vllm = types.ModuleType("vllm")
+    vllm.distributed = dist
+    monkeypatch.setitem(sys.modules, "vllm", vllm)
+    monkeypatch.setitem(sys.modules, "vllm.distributed", dist)
+
+    adapter = LocalVllmAdapter(slot="L1", model_id="m", model_revision="a" * 40)
+    adapter.close()  # never prepared: no global cleanup
+    assert calls["cleanup"] == 0
+
+    # Fallback hooks when cleanup_dist_env_and_memory is absent; failures are warnings.
+    dist2 = types.ModuleType("vllm.distributed")
+
+    def _boom(label):
+        def _fn():
+            raise RuntimeError(f"{label} boom")
+
+        return _fn
+
+    def _destroy_mp():
+        calls["destroy_mp"] += 1
+
+    dist2.destroy_model_parallel = _destroy_mp
+    dist2.destroy_distributed_environment = _boom("env")
+    monkeypatch.setitem(sys.modules, "vllm.distributed", dist2)
+    vllm.distributed = dist2
+
+    engine_core = types.SimpleNamespace(shutdown=_boom("shutdown"))
+    adapter._llm = types.SimpleNamespace(
+        llm_engine=types.SimpleNamespace(engine_core=engine_core)
+    )
+    adapter.close()
+    adapter.close()  # double close: no extra cleanup
+    err = capsys.readouterr().err
+    assert calls["destroy_mp"] == 1
+    assert "engine shutdown failed" in err
+    assert "distributed environment cleanup failed" in err
 
 
 def test_registry_threads_vllm_free_tier_options(models_cfg):

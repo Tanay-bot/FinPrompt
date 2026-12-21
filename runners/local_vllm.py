@@ -5,10 +5,21 @@ Heavy libraries (vllm, torch, transformers) are imported only inside methods.
 from __future__ import annotations
 
 import gc
+import sys
 import time
 from typing import Any, Callable
 
 from runners.base import ADAPTER_VERSION, DecodeParams, RawOutput, apply_parser
+
+
+def _cleanup_call(label: str, fn: Any) -> None:
+    """Call an optional teardown hook; log failures instead of hiding them."""
+    if not callable(fn):
+        return
+    try:
+        fn()
+    except Exception as exc:  # pragma: no cover - defensive teardown
+        print(f"warning: vLLM {label} failed: {type(exc).__name__}: {exc}", file=sys.stderr)
 
 
 class LocalVllmAdapter:
@@ -176,9 +187,42 @@ class LocalVllmAdapter:
 
     # ------------------------------------------------------------------ close
     def close(self) -> None:
+        llm = self._llm
         self._llm = None
         self._model = None
         self._tokenizer = None
+        if llm is not None:
+            # Stop the vLLM engine and its worker processes before another model
+            # loads in the same process (for example Part B's L1,L2,L3 run).
+            engine = getattr(llm, "llm_engine", None)
+            core = getattr(engine, "engine_core", None)
+            _cleanup_call("engine shutdown", getattr(core, "shutdown", None))
+            del engine, core
+            del llm
+            # vLLM keeps process-global distributed state; clear it so a second
+            # LLM(...) in the same process starts clean.
+            try:
+                import vllm.distributed as vdist  # type: ignore
+            except Exception as exc:
+                print(
+                    f"warning: vLLM distributed import failed during close: {type(exc).__name__}: {exc}",
+                    file=sys.stderr,
+                )
+                vdist = None
+            cleanup_fn = (
+                getattr(vdist, "cleanup_dist_env_and_memory", None) if vdist is not None else None
+            )
+            if callable(cleanup_fn):
+                _cleanup_call("distributed cleanup", cleanup_fn)
+            else:
+                _cleanup_call(
+                    "model-parallel cleanup",
+                    getattr(vdist, "destroy_model_parallel", None) if vdist is not None else None,
+                )
+                _cleanup_call(
+                    "distributed environment cleanup",
+                    getattr(vdist, "destroy_distributed_environment", None) if vdist is not None else None,
+                )
         # Collect reference cycles so vLLM finalizers free GPU memory before the next slot.
         gc.collect()
         if self._torch is not None:

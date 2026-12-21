@@ -200,6 +200,8 @@ python scripts/run_part_b.py evaluate --slots L1,L2,L3 --require-clean --dtype f
 
 What it does:
 
+- Each slot closes its vLLM engine and clears vLLM's distributed state before the next slot loads.
+- If a later slot fails to load after an earlier slot finished (GPU memory or distributed-state error), rerun the same command with `VLLM_WORKER_MULTIPROC_METHOD=spawn` set before `python`. Completed slots are reused from the cache.
 - Preflight: checks the clean Part A predictions and the alignment for every slot before any inference.
 - Recomputes the threshold sweep from `cache/parsed` and checks that `runs/partb/alignment.csv` matches it.
 - Runs the extracted sentence for each aligned example: 486 examples per slot (the union of aligned examples at τ = 0.80, 0.90 and 0.95).
