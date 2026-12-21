@@ -14,7 +14,7 @@ The API arm (A1, A2) is not run. The budget cap is $0.00.
 
 ## 0. Before you start
 
-- Kaggle notebook settings: **Accelerator = GPU T4 x2**, **Internet = On**.
+- Kaggle notebook settings: **Accelerator = GPU T4 x2**, **Internet = On**. In **Session options → Persistence**, select **Files only** (if shown).
 - Add a Kaggle secret named `HF_TOKEN` (Add-ons → Secrets) and switch it on for this notebook. Use the read token of the account that requested model access.
   - L1 and L2 are public. L3 and A0 need the token.
   - Never put the token in a file, a cell output or the repo.
@@ -105,7 +105,7 @@ Expected results:
   audit worksheet: runs/audit/audit_worksheet.csv
   ```
 
-The corpus fetch downloads 1,327 Federal Reserve documents at about 1 request per second. If the session stops, run the same command again; it resumes from cached files.
+The corpus fetch downloads 1,327 Federal Reserve documents at about 1 request per second. If the session stops, run the same command again; it resumes from cached files. If you restored a saved state archive (section 6), the same commands reuse `cache/raw_fed/` and `cache/parsed/` and finish in a few minutes without network requests.
 
 ## 3. Part A — prompt-format grid (GPU)
 
@@ -140,6 +140,8 @@ The pilot time includes the model download and load, so the estimate is conserva
 cd /kaggle/working/FinPrompt
 python scripts/run_part_a.py --slot L1 --grid all56 --require-clean --dtype float16 --tensor-parallel-size 2
 ```
+
+After the L1 full run, save the state with the steps in section 6 before you start L2. Do the same after the L2 and L3 full runs. A session restart deletes the run if it was not saved.
 
 **L2 and L3.** Run one block at a time. The `rm -rf` line frees the previous model from the Hugging Face scratch cache; it does not remove `cache/responses.sqlite` or `runs/`. Each block runs the 20-example pilot and then the full run (drop the pilot line if you do not want it):
 
@@ -249,20 +251,81 @@ Expected final rows:
 
 ## 6. Save state and resume
 
-- An interactive Kaggle session ends after 20 idle minutes or 12 hours. Files outside `/kaggle/working` (including `/kaggle/tmp/hf`) are then lost. A running cell keeps the session active; keep the tab open while a command runs.
-- `/kaggle/working` is kept only when the notebook saves output files or when session persistence is on (best effort). After each stage, do one of these:
-  - turn on session persistence for files, if your notebook settings show it;
-  - save a version with output files (Save Version → Quick Save → include output files);
-  - make a state archive and download it from the Output pane:
+An interactive Kaggle session ends after 20 idle minutes or 12 hours. A running cell keeps the session active; keep the tab open while a command runs. When the session ends, `/kaggle/tmp/hf`, installed packages and the clone are lost. **`/kaggle/working` is also wiped** unless you saved it first: a plain Quick Save does NOT save output files, and persistence is not on by default.
 
-    ```bash
-    cd /kaggle/working/FinPrompt
-    tar -czf /kaggle/working/finprompt_state.tgz data cache runs
-    ```
+**Before the first run.** In **Session options → Persistence**, select **Files only** (if your notebook shows this setting). It must be on before the session stops.
 
-    In a new session, clone the repo, install the dependencies, copy the archive into `/kaggle/working/FinPrompt/` (for example, attach the earlier notebook version as Input and copy it from `/kaggle/input/`), run `tar -xzf finprompt_state.tgz`, and delete the archive. Never commit it.
-- Keep the notebook, saved versions and state archive private: they contain dataset sentences and Federal Reserve text.
-- State that matters: `runs/` (manifests, predictions, `runs/partb/`), `cache/responses.sqlite` (inference cache), `cache/parsed/`, and `data/`.
+**After each full slot (L1, L2, L3):**
+
+1. Save a version with output files: **Save Version → Quick Save → Advanced settings → Save output: Always** (or **For this version**), then save. Open the version's **Output** tab and confirm that `FinPrompt/runs/` and `FinPrompt/cache/` are listed.
+2. Make the state archive and download it from the notebook file browser (Output pane → `finprompt_state.tgz` → download):
+
+   ```bash
+   cd /kaggle/working/FinPrompt
+   tar -czf /kaggle/working/finprompt_state.tgz data cache runs
+   ls -lh /kaggle/working/finprompt_state.tgz
+   ```
+
+   Expect at least 43 MB (about 43 MB after Step 2, larger after each full slot).
+
+Keep the notebook, saved versions and state archive private: they contain dataset sentences and Federal Reserve text. Never commit them.
+
+**Resume in a new session.** Run the setup in section 1 (secret, clone, install). Then restore the state from ONE of these sources:
+
+- **A saved version output.** Attach it: **Add Input → Your Work → Notebook Output Files →** the version you saved. Find where it is mounted:
+
+  ```bash
+  python - <<'PY'
+  from pathlib import Path
+  for pat in ("responses.sqlite", "*_parta_L1_all56", "test.csv"):
+      print(pat, [str(p) for p in Path("/kaggle/input").rglob(pat)][:3])
+  PY
+  ```
+
+  `OLD` is the folder that holds `data/`, `cache/` and `runs/`. Find it and copy the three folders into the repo (the `chmod` line makes the copies writable; `/kaggle/input` is read-only):
+
+  ```bash
+  OLD=$(dirname "$(dirname "$(find /kaggle/input -name responses.sqlite | head -n 1)")")
+  echo "$OLD" && ls "$OLD"
+  cp -aT "$OLD/data" /kaggle/working/FinPrompt/data
+  cp -aT "$OLD/cache" /kaggle/working/FinPrompt/cache
+  cp -aT "$OLD/runs" /kaggle/working/FinPrompt/runs
+  chmod -R u+w /kaggle/working/FinPrompt/data /kaggle/working/FinPrompt/cache /kaggle/working/FinPrompt/runs
+  ```
+
+  If `ls "$OLD"` does not show `data`, `cache` and `runs`, set `OLD` by hand from the `rglob` output.
+
+- **A downloaded archive.** Put `finprompt_state.tgz` in `/kaggle/working/FinPrompt/` (upload it in the notebook file browser, or attach it as a private Kaggle dataset) and extract it:
+
+  ```bash
+  cd /kaggle/working/FinPrompt
+  tar -xzf finprompt_state.tgz && rm finprompt_state.tgz
+  ```
+
+Check the restored state:
+
+```bash
+cd /kaggle/working/FinPrompt
+python - <<'PY'
+import glob, json, sqlite3
+from pathlib import Path
+print("test.csv:", Path("data/fomc_communication/test.csv").is_file())
+print("alignment.csv:", Path("runs/partb/alignment.csv").is_file())
+for p in sorted(glob.glob("runs/*/manifest.json")):
+    m = json.load(open(p))
+    c = m["counts"]
+    print(p.split("/")[1], m["status"], f"planned={c['planned']}", f"new={c['new_calls']}", f"missing={c['missing']}")
+db = Path("cache/responses.sqlite")
+if db.is_file():
+    con = sqlite3.connect(db)
+    for row in con.execute("select model_id, count(*) from responses group by model_id"):
+        print("cache", row[0], row[1])
+else:
+    print("no cache db")
+PY
+```
+
+Then run the normal commands. The check above shows each restored slot with `complete` and `missing=0`; its calls come from `cache/responses.sqlite`, so the next run of that slot makes no new model calls (the model still loads, a few minutes). State that matters: `runs/` (manifests, predictions, `runs/partb/`, `runs/audit/audit_worksheet.csv`), `cache/responses.sqlite`, `cache/parsed/`, `cache/raw_fed/`, and `data/`.
 
 ## 7. After these runs
 
